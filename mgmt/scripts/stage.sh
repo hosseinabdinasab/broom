@@ -52,15 +52,56 @@ if [ "$CAPTURE" = 1 ]; then
   [ -n "$SRV" ] || die "missing broom.srv on cmdline"
   udevadm settle 2>/dev/null
   configure_networking
+  # Every step of this path is shown on screen AND kept in /run/broom-capture.log, with the reason when it fails: the
+  # steps below used to hide their errors (-q, 2>/dev/null), leaving only "could not download".
+  CAPLOG=/run/broom-capture.log
+  cap(){ echo "broom: $*" > /dev/console; echo "[$(cut -d' ' -f1 /proc/uptime)] $*" >> $CAPLOG; }
+  # What the client sees of the network: shown when a step fails, to tell "no address / no route / server unreachable
+  # / server answered an error" apart.
+  capdiag(){
+    cap "--- diagnostics (SRV=$SRV, kernel ip= $(sed -n 's/.*\(ip=[^ ]*\).*/\1/p' /proc/cmdline)) ---"
+    { ip -br addr 2>&1 || ip addr 2>&1; echo "routes:"; ip route 2>&1; } 2>&1 | while IFS= read -r l; do cap "  $l"; done
+    if command -v ping >/dev/null 2>&1; then
+      ping -c 1 -W 2 "${SRV%%:*}" 2>&1 | tail -n 2 | while IFS= read -r l; do cap "  ping: $l"; done
+    fi
+    cap "  server answer to http://$SRV/broom-capture:"
+    /broom/bin/wget -S --spider -T 10 -t 1 "http://$SRV/broom-capture" 2>&1 | head -n 12 | while IFS= read -r l; do cap "    $l"; done
+    cap "  (503 = the server is not the release/static build; 404 = server too old; 'Connection refused/timed out' = network or firewall; log: $CAPLOG)"
+  }
   # The tool talks to the server through a listener on 127.0.0.1 (its HTTPS pinning); the initramfs leaves lo down.
-  ip link set lo up 2>/dev/null
-  if getfile -O /broom/bootrom-mgmt "http://$SRV/broom-capture" && chmod +x /broom/bootrom-mgmt; then
-    echo 1 > /proc/sys/kernel/printk   # kernel messages off the console: they would cut into the questions
-    /broom/bootrom-mgmt capture "$SRV" < /dev/console > /dev/console 2>&1
+  if ip link set lo up 2>>$CAPLOG && ip -br addr show lo 2>/dev/null | grep -q '127\.0\.0\.1'; then
+    cap "lo up (127.0.0.1)"
   else
-    echo "broom: could not download the capture tool from $SRV" > /dev/console
+    cap "WARNING: lo could not be brought up with 127.0.0.1 -> the capture tool will fail with 'Address not available (os error 99)'"
+    ip addr show lo 2>&1 | while IFS= read -r l; do cap "  $l"; done
   fi
-  if [ -z "$BIOS" ] && read -r dd dp < /run/broom-deploy 2>/dev/null; then
+  if [ ! -x /broom/bin/wget ]; then
+    cap "ERROR: no GNU wget in the stage (the server must publish the stage again) - the busybox wget cannot download the tool"
+    capdiag
+  else
+    if getfile -O /broom/bootrom-mgmt "http://$SRV/broom-capture"; then dl=0; else dl=$?; fi
+    if [ "$dl" != 0 ]; then
+      cap "ERROR: could not download the capture tool from http://$SRV/broom-capture (wget exit $dl: 4 network, 5 TLS, 8 server answered an error)"
+      capdiag
+    elif [ ! -s /broom/bootrom-mgmt ]; then
+      cap "ERROR: the capture tool downloaded EMPTY from $SRV"
+      capdiag
+    elif ! chmod +x /broom/bootrom-mgmt; then
+      cap "ERROR: chmod +x /broom/bootrom-mgmt failed"
+    else
+      cap "capture tool downloaded ($(wc -c < /broom/bootrom-mgmt) bytes)"
+      echo 1 > /proc/sys/kernel/printk   # kernel messages off the console: they would cut into the questions
+      /broom/bootrom-mgmt capture "$SRV" < /dev/console > /dev/console 2>&1
+      rc=$?
+      if [ "$rc" != 0 ]; then
+        cap "capture tool exited with code $rc ($([ "$rc" = 126 ] && echo 'cannot execute: not a static (musl) build, or wrong architecture'; [ "$rc" = 127 ] && echo 'not found / missing loader: not a static build'; [ "$rc" = 139 ] && echo 'crashed (SIGSEGV)'; true))"
+      else
+        cap "capture tool finished"
+      fi
+    fi
+  fi
+  # (no /run/broom-deploy = nothing was deployed: tested before reading, the shell would print its own error)
+  if [ -z "$BIOS" ] && [ -f /run/broom-deploy ] && read -r dd dp < /run/broom-deploy; then
     modprobe efivarfs 2>/dev/null; mount -t efivarfs efivarfs /sys/firmware/efi/efivars 2>/dev/null
     for s in $(efibootmgr | grep "Windows (deployed)" | sed -n 's/^Boot\([0-9A-Fa-f]\{4\}\).*/\1/p'); do efibootmgr -q -b $s -B; done
     old=$(efibootmgr | sed -n 's/^BootOrder: //p')
