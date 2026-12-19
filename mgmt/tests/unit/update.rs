@@ -389,8 +389,9 @@ fn downgrade_backs_up_db() {
 }
 
 #[test]
-fn restart_failure_keeps_new_binary_and_says_so() {
-    let (env, d) = sandbox("restart");
+fn service_restart_failure_keeps_new_binary_and_says_so() {
+    let (mut env, d) = sandbox("restart");
+    env.runtime = Runtime::Service("bootrom-mgmt.service".into());
     let sums = format!("{}  bootrom-mgmt\n", sha(NEW)).into_bytes();
     let (base, _) = serve(vec![("/bootrom-mgmt", NEW.to_vec()), ("/SHA256SUMS", sums)]);
     let r = Rec {
@@ -404,4 +405,116 @@ fn restart_failure_keeps_new_binary_and_says_so() {
     );
     assert_eq!(read(&env.exe), NEW);
     assert_eq!(read(&d.join("bootrom-mgmt.prev")), OLD);
+}
+
+// ---------- start-up guard ----------
+
+fn pending(env: &Env, from: &str, to: &str, starts: u32) {
+    write_pending(
+        &env.exe,
+        &Pending {
+            from: from.into(),
+            to: to.into(),
+            starts,
+        },
+    )
+    .unwrap();
+}
+
+fn result_of(env: &Env) -> serde_json::Value {
+    serde_json::from_slice(&std::fs::read(result_path(&env.exe)).unwrap()).unwrap()
+}
+
+#[test]
+fn no_marker_is_clean() {
+    let (env, _) = sandbox("g_none");
+    let r = Rec::ok();
+    assert_eq!(on_start(&env, &r, &|| "log".into()), Boot::Clean);
+    assert_eq!((read(&env.exe), r.calls()), (OLD.to_vec(), 0));
+}
+
+#[test]
+fn first_start_marks_proving() {
+    let (env, _) = sandbox("g_first");
+    pending(&env, "2026-12-13T00-51-49Z", TAG, 0);
+    let r = Rec::ok();
+    assert_eq!(on_start(&env, &r, &|| "log".into()), Boot::Proving);
+    assert_eq!(read_pending(&env.exe).unwrap().starts, 1);
+    assert_eq!((read(&env.exe), r.calls()), (OLD.to_vec(), 0));
+}
+
+#[test]
+fn second_start_rolls_back() {
+    let (env, d) = sandbox("g_back");
+    // the state right after install(): the new binary in place, the old one as .prev
+    std::fs::write(&env.exe, NEW).unwrap();
+    std::fs::write(d.join("bootrom-mgmt.prev"), OLD).unwrap();
+    pending(&env, "2026-12-13T00-51-49Z", TAG, 1);
+    let r = Rec::ok();
+    assert_eq!(
+        on_start(&env, &r, &|| "panicked at main.rs:1".into()),
+        Boot::RolledBack
+    );
+    assert_eq!(read(&env.exe), OLD);
+    assert_eq!(read(&d.join("bootrom-mgmt.failed")), NEW);
+    assert!(read_pending(&env.exe).is_none());
+    assert_eq!(r.calls(), 1);
+    let j = result_of(&env);
+    assert_eq!(j["ok"], false);
+    assert_eq!(j["tag"], TAG);
+    assert!(j["log"].as_str().unwrap().contains("panicked at main.rs:1"));
+}
+
+#[test]
+fn prove_clears_marker_and_records_success() {
+    let (env, _) = sandbox("g_prove");
+    pending(&env, "2026-12-13T00-51-49Z", TAG, 1);
+    prove(&env);
+    assert!(read_pending(&env.exe).is_none());
+    let j = result_of(&env);
+    assert_eq!(
+        (j["ok"].as_bool(), j["tag"].as_str()),
+        (Some(true), Some(TAG))
+    );
+}
+
+#[test]
+fn rollback_without_prev_reports_instead_of_panicking() {
+    let (env, _) = sandbox("g_noprev");
+    pending(&env, "2026-12-13T00-51-49Z", TAG, 1);
+    let r = Rec::ok();
+    assert_eq!(on_start(&env, &r, &|| "log".into()), Boot::Clean);
+    assert_eq!((read(&env.exe), r.calls()), (OLD.to_vec(), 0));
+    assert!(read_pending(&env.exe).is_none());
+    let j = result_of(&env);
+    assert_eq!(j["ok"], false);
+    assert!(j["msg"].as_str().unwrap().contains("no previous"));
+}
+
+#[test]
+fn install_leaves_the_marker_and_a_manual_restart_failure_rolls_back() {
+    let (env, d) = sandbox("g_install");
+    let sums = format!("{}  bootrom-mgmt\n", sha(NEW)).into_bytes();
+    let (base, _) = serve(vec![("/bootrom-mgmt", NEW.to_vec()), ("/SHA256SUMS", sums)]);
+    let r = Rec::ok();
+    install(&env, &release(&base, TAG), &Step::Install, &r).unwrap();
+    let p = read_pending(&env.exe).unwrap();
+    assert_eq!((p.to.as_str(), p.starts), (TAG, 0));
+    // A manual run whose exec failed: the old process is still alive, so the swap is undone at once.
+    let (env2, d2) = sandbox("g_install2");
+    let sums = format!("{}  bootrom-mgmt\n", sha(NEW)).into_bytes();
+    let (base2, _) = serve(vec![("/bootrom-mgmt", NEW.to_vec()), ("/SHA256SUMS", sums)]);
+    let r2 = Rec {
+        calls: Mutex::new(0),
+        fail: Some("exec: bad"),
+    };
+    let e = install(&env2, &release(&base2, TAG), &Step::Install, &r2).unwrap_err();
+    assert!(
+        e.contains("restart failed") && e.contains("rolled back"),
+        "{e}"
+    );
+    assert_eq!(read(&env2.exe), OLD);
+    assert!(read_pending(&env2.exe).is_none());
+    let _ = d;
+    let _ = d2;
 }

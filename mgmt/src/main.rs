@@ -418,6 +418,26 @@ async fn main() {
         _ => {}
     }
 
+    // A start right after a self-update (update.rs): the previous start of this binary never proved itself → the old
+    // binary is back and a restart into it is under way; else this start has PROVE_AFTER to stay up.
+    let boot = tokio::task::spawn_blocking(update::guard_on_start)
+        .await
+        .unwrap_or(update::Boot::Clean);
+    if boot == update::Boot::RolledBack {
+        std::process::exit(1); // systemd (Restart=on-failure) starts the old binary if its own restart did not already
+    }
+    if boot == update::Boot::Proving {
+        tokio::spawn(async {
+            tokio::time::sleep(update::PROVE_AFTER).await;
+            let _ = tokio::task::spawn_blocking(|| {
+                if let Ok(env) = update::current_env() {
+                    update::prove(&env);
+                }
+            })
+            .await;
+        });
+    }
+
     let skip_preflight = args.iter().any(|a| a == "--skip-preflight");
     let port: u16 = args
         .iter()

@@ -472,8 +472,198 @@ pub(crate) fn install(
         clean();
         return Err(format!("{}: {e}", env.exe.display()));
     }
-    r.restart(env)
-        .map_err(|e| format!("installed {}, but the restart failed: {e}", rel.tag))
+    // From here the new binary has to prove itself (on_start / prove): a start that never gets that far is rolled back.
+    write_pending(
+        &env.exe,
+        &Pending {
+            from: crate::VERSION.to_string(),
+            to: rel.tag.clone(),
+            starts: 0,
+        },
+    )?;
+    match r.restart(env) {
+        Ok(()) => Ok(()),
+        // A manual run whose exec failed is still the OLD process: put the old binary back at once. (A service whose
+        // `systemctl` failed keeps the new binary: the next start runs it, under the guard.)
+        Err(e) if env.runtime == Runtime::Manual => {
+            swap_back(&env.exe);
+            let _ = std::fs::remove_file(pending_path(&env.exe));
+            Err(format!(
+                "installed {}, but the restart failed: {e} — rolled back to the previous version",
+                rel.tag
+            ))
+        }
+        Err(e) => Err(format!(
+            "installed {}, but the restart failed: {e}",
+            rel.tag
+        )),
+    }
+}
+
+// ---------- a broken update heals itself ----------
+
+/// The new binary has this long to prove itself after its start; a start that dies earlier is rolled back.
+pub(crate) const PROVE_AFTER: std::time::Duration = std::time::Duration::from_secs(60);
+
+/// Written by `install` beside the binary before the restart; deleted by the new binary once it has run PROVE_AFTER.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub(crate) struct Pending {
+    pub from: String,
+    pub to: String,
+    /// How many times a binary has started under this marker.
+    pub starts: u32,
+}
+
+/// What the page shows of the last update: it worked, or it was rolled back and why.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub(crate) struct UpdateResult {
+    pub ok: bool,
+    pub tag: String,
+    pub when: u64,
+    pub msg: String,
+    /// The journal tail (or what there is) of the failed start.
+    #[serde(default)]
+    pub log: String,
+}
+
+pub(crate) fn pending_path(exe: &Path) -> PathBuf {
+    beside(exe, ".pending")
+}
+
+pub(crate) fn result_path(exe: &Path) -> PathBuf {
+    beside(exe, ".update-result.json")
+}
+
+pub(crate) fn write_pending(exe: &Path, p: &Pending) -> Result<(), String> {
+    let s = serde_json::to_string(p).map_err(|e| e.to_string())?;
+    std::fs::write(pending_path(exe), s)
+        .map_err(|e| format!("{}: {e}", pending_path(exe).display()))
+}
+
+pub(crate) fn read_pending(exe: &Path) -> Option<Pending> {
+    serde_json::from_slice(&std::fs::read(pending_path(exe)).ok()?).ok()
+}
+
+pub(crate) fn read_result(exe: &Path) -> Option<UpdateResult> {
+    serde_json::from_slice(&std::fs::read(result_path(exe)).ok()?).ok()
+}
+
+fn write_result(exe: &Path, ok: bool, tag: &str, msg: String, log: String) {
+    let r = UpdateResult {
+        ok,
+        tag: tag.to_string(),
+        when: crate::now_secs(),
+        msg,
+        log,
+    };
+    if let Ok(s) = serde_json::to_string(&r) {
+        let _ = std::fs::write(result_path(exe), s);
+    }
+}
+
+/// `.prev` back in place; the binary it replaces is kept as `.failed`. False when there is no `.prev`.
+fn swap_back(exe: &Path) -> bool {
+    let prev = beside(exe, ".prev");
+    if !prev.exists() {
+        return false;
+    }
+    let _ = std::fs::rename(exe, beside(exe, ".failed"));
+    std::fs::rename(&prev, exe).is_ok()
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) enum Boot {
+    /// No update in flight.
+    Clean,
+    /// Just updated: carry on, and call `prove` after PROVE_AFTER.
+    Proving,
+    /// The previous start never proved itself: the old binary is back and a restart into it was asked for.
+    RolledBack,
+}
+
+/// The first thing a start does. `log_tail` reads the log of the failed start (only called for a rollback).
+pub(crate) fn on_start(env: &Env, r: &dyn Restarter, log_tail: &dyn Fn() -> String) -> Boot {
+    let Some(mut p) = read_pending(&env.exe) else {
+        return Boot::Clean;
+    };
+    if p.starts == 0 {
+        p.starts = 1;
+        let _ = write_pending(&env.exe, &p);
+        return Boot::Proving;
+    }
+    // A binary started under this marker and never deleted it: it crashed, panicked or was killed inside PROVE_AFTER.
+    let _ = std::fs::remove_file(pending_path(&env.exe));
+    if !swap_back(&env.exe) {
+        write_result(
+            &env.exe,
+            false,
+            &p.to,
+            format!(
+                "the update to {} did not start, and there is no previous binary to go back to",
+                p.to
+            ),
+            log_tail(),
+        );
+        return Boot::Clean;
+    }
+    write_result(
+        &env.exe,
+        false,
+        &p.to,
+        format!(
+            "the update to {} stopped before it was up for {} s and was rolled back to {}",
+            p.to,
+            PROVE_AFTER.as_secs(),
+            p.from
+        ),
+        log_tail(),
+    );
+    if let Err(e) = r.restart(env) {
+        tracing::error!("update rolled back, but the restart into the old binary failed: {e}");
+    }
+    Boot::RolledBack
+}
+
+/// The new binary ran PROVE_AFTER: the update is final.
+pub(crate) fn prove(env: &Env) {
+    if let Some(p) = read_pending(&env.exe) {
+        let _ = std::fs::remove_file(pending_path(&env.exe));
+        write_result(
+            &env.exe,
+            true,
+            &p.to,
+            format!("updated to {}", p.to),
+            String::new(),
+        );
+    }
+}
+
+/// Called first thing by `main`. Cheap when no update is in flight (one `stat`).
+pub(crate) fn guard_on_start() -> Boot {
+    let Ok(exe) = std::fs::read_link("/proc/self/exe") else {
+        return Boot::Clean;
+    };
+    let exe = PathBuf::from(clean_exe(&exe.to_string_lossy()));
+    if !pending_path(&exe).exists() {
+        return Boot::Clean;
+    }
+    let Ok(env) = current_env() else {
+        return Boot::Clean;
+    };
+    let unit = match &env.runtime {
+        Runtime::Service(u) => Some(u.clone()),
+        Runtime::Manual => None,
+    };
+    let tail = move || match &unit {
+        Some(u) => std::process::Command::new("journalctl")
+            .args(["-u", u, "-n", "80", "--no-pager"])
+            .output()
+            .map(|o| String::from_utf8_lossy(&o.stdout).to_string())
+            .unwrap_or_else(|e| format!("journalctl: {e}")),
+        None => "started by hand: there is no journal; the failed start printed to its terminal"
+            .to_string(),
+    };
+    on_start(&env, &RealRestarter, &tail)
 }
 
 /// `<db>` (and its WAL files, if any) → `<db>.before-<tag>`: what a downgrade can be undone from by hand.
