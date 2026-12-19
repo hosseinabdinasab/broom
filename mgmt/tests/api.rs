@@ -838,7 +838,12 @@ fn update_api_contract() {
         assert!(st["activity"].is_array() && st["busy"] == false, "{st}");
 
         // A tag is checked before it goes anywhere.
-        for bad in ["../x", "latest", "2026-12-13T00-51-49Z/..", "2026-12-13T00:51:49Z"] {
+        for bad in [
+            "../x",
+            "latest",
+            "2026-12-13T00-51-49Z/..",
+            "2026-12-13T00:51:49Z",
+        ] {
             assert_eq!(
                 h.post("/api/update/apply", &json!({"tag": bad})).status,
                 400,
@@ -847,24 +852,35 @@ fn update_api_contract() {
         }
 
         // Settings: auto on/off, a schedule that must lie ahead, and cleared again.
-        assert_eq!(h.post("/api/update/settings", &json!({"auto": true})).status, 200);
+        assert_eq!(
+            h.post("/api/update/settings", &json!({"auto": true}))
+                .status,
+            200
+        );
         assert_eq!(h.get("/api/update/status").json()["auto"], true);
         let now = h.get("/api/update/status").json()["now"].as_u64().unwrap();
         assert_eq!(
-            h.post("/api/update/settings", &json!({"at": now - 10})).status,
+            h.post("/api/update/settings", &json!({"at": now - 10}))
+                .status,
             400,
             "a time that has passed"
         );
         assert_eq!(
-            h.post("/api/update/settings", &json!({"at": now + 7200})).status,
+            h.post("/api/update/settings", &json!({"at": now + 7200}))
+                .status,
             200
         );
         assert_eq!(h.get("/api/update/status").json()["at"], now + 7200);
         assert_eq!(
-            h.post("/api/update/settings", &json!({"clear_at": true})).status,
+            h.post("/api/update/settings", &json!({"clear_at": true}))
+                .status,
             200
         );
         assert!(h.get("/api/update/status").json()["at"].is_null());
-        assert_eq!(h.post("/api/update/settings", &json!({"auto": false})).status, 200);
+        assert_eq!(
+            h.post("/api/update/settings", &json!({"auto": false}))
+                .status,
+            200
+        );
     });
 }

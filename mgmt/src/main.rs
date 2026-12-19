@@ -428,7 +428,7 @@ async fn main() {
     }
     if boot == update::Boot::Proving {
         tokio::spawn(async {
-            tokio::time::sleep(update::PROVE_AFTER).await;
+            tokio::time::sleep(update::prove_after()).await;
             let _ = tokio::task::spawn_blocking(|| {
                 if let Ok(env) = update::current_env() {
                     update::prove(&env);

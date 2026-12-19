@@ -507,6 +507,14 @@ pub(crate) fn install(
 /// The new binary has this long to prove itself after its start; a start that dies earlier is rolled back.
 pub(crate) const PROVE_AFTER: std::time::Duration = std::time::Duration::from_secs(60);
 
+/// PROVE_AFTER, or BROOM_UPDATE_PROVE_SECS of whoever starts the server (the end-to-end test does not wait a minute).
+pub(crate) fn prove_after() -> std::time::Duration {
+    std::env::var("BROOM_UPDATE_PROVE_SECS")
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .map_or(PROVE_AFTER, std::time::Duration::from_secs)
+}
+
 /// Written by `install` beside the binary before the restart; deleted by the new binary once it has run PROVE_AFTER.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub(crate) struct Pending {
@@ -615,7 +623,7 @@ pub(crate) fn on_start(env: &Env, r: &dyn Restarter, log_tail: &dyn Fn() -> Stri
         format!(
             "the update to {} stopped before it was up for {} s and was rolled back to {}",
             p.to,
-            PROVE_AFTER.as_secs(),
+            prove_after().as_secs(),
             p.from
         ),
         log_tail(),
