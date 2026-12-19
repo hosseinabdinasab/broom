@@ -58,6 +58,14 @@ cafés, gaming centers and school labs, up to ~100 PCs per server
 
 On a Linux server (Debian/Ubuntu or Rocky Linux), as root:
 
+One line (installs a new server or updates an existing one; read [the script](https://broom.hainth.edu.vn/install.sh) first if you like):
+
+```bash
+curl -fsSL https://broom.hainth.edu.vn/install.sh | sudo bash
+```
+
+Or step by step:
+
 ```bash
 sudo mkdir -p /opt/bootrom && cd /opt/bootrom
 sudo curl -fLO https://github.com/morningstar-sudo/broom/releases/latest/download/bootrom-mgmt
