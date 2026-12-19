@@ -1,6 +1,7 @@
 // main.rs — bootrom mgmt app (Rust/axum). One binary, runs on the Linux server.
 // Modules: boot (iPXE menu), dhcp/tftp/iscsi (network boot), images + golden/hash/versions/export (images), publish
 // (Linux) + winstage (Windows), machines/devices/license/settings (web API), auth, disk/archive/vmdk/vhdx (formats).
+mod activity;
 mod agentauth;
 mod api;
 mod archive;
@@ -57,6 +58,7 @@ mod setup;
 mod sysmon;
 mod tftp;
 mod tls;
+mod update;
 mod users;
 mod versions;
 mod vhdx;
@@ -416,6 +418,26 @@ async fn main() {
         _ => {}
     }
 
+    // A start right after a self-update (update.rs): the previous start of this binary never proved itself → the old
+    // binary is back and a restart into it is under way; else this start has PROVE_AFTER to stay up.
+    let boot = tokio::task::spawn_blocking(update::guard_on_start)
+        .await
+        .unwrap_or(update::Boot::Clean);
+    if boot == update::Boot::RolledBack {
+        std::process::exit(1); // systemd (Restart=on-failure) starts the old binary if its own restart did not already
+    }
+    if boot == update::Boot::Proving {
+        tokio::spawn(async {
+            tokio::time::sleep(update::prove_after()).await;
+            let _ = tokio::task::spawn_blocking(|| {
+                if let Ok(env) = update::current_env() {
+                    update::prove(&env);
+                }
+            })
+            .await;
+        });
+    }
+
     let skip_preflight = args.iter().any(|a| a == "--skip-preflight");
     let port: u16 = args
         .iter()
@@ -579,6 +601,7 @@ async fn main() {
 
     // Server resources every 2 s → web pages (alert banner over the threshold, Server page).
     tokio::spawn(sysmon::run(state.clone()));
+    tokio::spawn(update::background(state.clone())); // auto update + schedule
 
     let app = Router::new()
         .route("/login", get(login_page)) // standalone sign-in page (auth.rs); public
@@ -606,6 +629,7 @@ async fn main() {
         .route("/boot/maint", get(boot::maint)) // a golden's maintenance machine: install from ISO / boot writable
         .route("/api/boot/local", axum::routing::post(boot::local)) // legacy BIOS: next boot → local disk, once
         .route("/broom-capture", get(capture_bin)) // this binary, for that stage
+        .merge(update::routes()) // Settings → Update: self-update from GitHub releases
         .merge(images::routes()) // images, versions, upload, publish
         .merge(drivers::routes()) // Windows driver packages
         .merge(games::routes()) // games disks (Windows)

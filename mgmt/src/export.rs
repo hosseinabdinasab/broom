@@ -193,8 +193,10 @@ pub(crate) async fn deploy_map(
     axum::extract::State(st): axum::extract::State<SharedState>,
     axum::extract::Query(q): axum::extract::Query<DeployQ>,
     axum::Extension(w): axum::Extension<crate::auth::Who>,
+    axum::extract::ConnectInfo(peer): axum::extract::ConnectInfo<std::net::SocketAddr>,
 ) -> Result<axum::Json<serde_json::Value>, (axum::http::StatusCode, String)> {
     let (img, src) = deploy_image(&st, &q.name)?;
+    crate::activity::touch("deploy", &peer.ip().to_string(), &q.name);
     let name = img.name.clone();
     let (disk, firmware) = tokio::task::spawn_blocking(move || full_disk(&name, "windows", &src))
         .await
@@ -212,9 +214,12 @@ pub(crate) async fn deploy_map(
 /// GET /api/images/deploy-chunk?name=&stamp=&offset=&len= (owner) — `len` (≤ 16 MB) bytes of that whole disk.
 pub(crate) async fn deploy_chunk(
     axum::extract::State(st): axum::extract::State<SharedState>,
+    axum::extract::ConnectInfo(peer): axum::extract::ConnectInfo<std::net::SocketAddr>,
     axum::extract::Query(q): axum::extract::Query<DeployQ>,
 ) -> Result<Vec<u8>, (axum::http::StatusCode, String)> {
     let (_, src) = deploy_image(&st, &q.name)?;
+    // The chunk is read below (it can take a while): in flight for the self-update (activity.rs).
+    let _busy = crate::activity::hold("deploy", &peer.ip().to_string(), &q.name);
     if q.stamp.is_empty() || q.stamp != stamp(&q.name) {
         return Err(bad(
             409,

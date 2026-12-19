@@ -56,7 +56,7 @@ const TEST_TIME: Duration = Duration::from_secs(10);
 const RAND_THREADS: usize = 16;
 
 /// The job name on the web (SSE "job" events, /api/images/job).
-const JOB: &str = "bench:server";
+pub(crate) const JOB: &str = "bench:server";
 
 struct Boot {
     t0: Instant,

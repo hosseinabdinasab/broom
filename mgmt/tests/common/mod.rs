@@ -169,6 +169,27 @@ impl Server {
 
     /// Start without waiting (for runs that are expected to exit).
     pub fn spawn(home: &Home, args: &[&str]) -> Server {
+        Server::spawn_bin(home, std::path::Path::new(BIN), args, &[])
+    }
+
+    /// Start and wait, from another copy of the binary (an update replaces its own file) and with extra environment.
+    pub fn start_bin(
+        home: &Home,
+        bin: &std::path::Path,
+        args: &[&str],
+        envs: &[(&str, &str)],
+    ) -> Server {
+        let s = Server::spawn_bin(home, bin, args, envs);
+        s.wait_up();
+        s
+    }
+
+    pub fn spawn_bin(
+        home: &Home,
+        bin: &std::path::Path,
+        args: &[&str],
+        envs: &[(&str, &str)],
+    ) -> Server {
         let log = std::fs::OpenOptions::new()
             .create(true)
             .append(true)
@@ -182,12 +203,15 @@ impl Server {
             &["--https-port", "0"]
         };
         let child = Command::new("ip")
-            .args(["netns", "exec", "srv", BIN, "--skip-preflight"])
+            .args(["netns", "exec", "srv"])
+            .arg(bin)
+            .arg("--skip-preflight")
             .args(https)
             .args(args)
             .current_dir(&home.0) // old-layout migration looks at the current directory
             .env("BOOTROM_HOME", &home.0)
             .env("RUST_LOG", "info")
+            .envs(envs.iter().copied())
             .stdin(Stdio::null())
             .stdout(log.try_clone().unwrap())
             .stderr(log)
@@ -240,7 +264,7 @@ impl Server {
         let _ = self.child.wait();
     }
 
-    fn kill(&mut self) {
+    pub fn kill(&mut self) {
         // SAFETY: kill(2) on our own child's pid.
         unsafe { libc::kill(self.child.id() as i32, libc::SIGTERM) };
         if self.exit_within(10).is_none() {

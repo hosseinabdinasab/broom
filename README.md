@@ -117,8 +117,8 @@ provenance (GitHub artifact attestation, Sigstore): `gh attestation verify bootr
 
 The first start detects the network and downloads the release's `broom-assets.zip` (web UI, iPXE, scripts); the first
 Windows publish fetches `broom-stage.tar.gz` (client stage). The binary takes them only with the sha256 built into it.
-**Offline server:** copy both files of the same release next to the binary. To upgrade: stop the service, replace the
-binary (checked the same way), start it.
+**Offline server:** copy both files of the same release next to the binary. To upgrade by hand: stop the service, replace the
+binary (checked the same way), start it — or use **Settings → Update** ([Web admin](#web-admin)), which does it for you.
 
 Open `http://<server-ip>/`: it moves to `https://` with the server's self-signed certificate, so the browser warns
 once (the fingerprint is on **Settings → HTTPS**; see [Web admin](#web-admin)). Enter the setup token and set the owner
@@ -529,6 +529,33 @@ confirm it is the one on **Settings → HTTPS** (self-signed or your own); nothi
 HTTP, and no request header gets around HTTPS. With HTTPS turned off on the server the tool asks before using plain
 HTTP. A switch on the card serves the admin on plain `http://` too. An installation from before HTTPS is told
 once, in the log and at the top of the admin pages, that its admin moved (its first start after the upgrade).
+
+**Updating (Settings → Update, owner).** The server updates itself from this repository's GitHub releases; no SSH needed.
+
+- **Update now** installs the latest release; **Update to a release** takes a tag (`2026-12-13T00-51-49Z`), newer or
+  older — also the way back after a bad release. **Auto update** installs a newer release by itself, only while nothing
+  is running on the server (it asks GitHub hourly). **Update once at** is a one-shot time; at that time it waits while
+  the server is busy and gives up an hour later, with the reason shown on the page.
+- **What counts as running** (the page lists it live, with the PCs' addresses): PCs connected over iSCSI, an upload or
+  Capture, a Deploy, an image job (publish, snapshot, export), Add hardware, the maintenance VM, diagnostics, a package
+  install, the benchmark. *Update now* with any of them asks you first, showing the list: the restart cuts them off.
+  Auto and scheduled updates never go ahead until the list is empty. A PC that is only downloading a golden or the
+  stage over HTTP before it has logged in to iSCSI is not on the list.
+- **How it installs.** The binary is downloaded next to the running one, checked against the release's `SHA256SUMS`
+  (it proves the file is whole, not who built it — `gh attestation verify` does that, see Quick start), swapped in by
+  rename, the previous one kept as `bootrom-mgmt.prev`, and the server restarts: `systemctl restart <its unit>` when it
+  runs as a systemd service (the page shows the unit it found), or the same binary run again with the same arguments
+  when it was started by hand — in both cases the file at its own path is the one replaced. The restart cuts off every
+  PC booted from the server, so the page asks first.
+- **A broken release heals itself.** The new binary has 60 s to prove itself. If it dies inside that time, the next
+  start (systemd's `Restart=`, or you) puts `bootrom-mgmt.prev` back (the failed one stays as `bootrom-mgmt.failed`),
+  starts it, and the page says the update was rolled back, with the journal of the failed start. A server started by
+  hand is not restarted by anything after a crash: start it again and it rolls back. Not covered: a file that cannot be
+  executed at all, and going back to a release older than this feature.
+- **Going to an older release** is a downgrade: the database is copied to `bootrom.db.before-<tag>` first, but an older
+  Broom may not understand what a newer one wrote to it — the page warns, and restoring the copy is by hand.
+- `BROOM_UPDATE_API` (environment of the server) points the updater at another place than GitHub's API (a mirror);
+  `BROOM_UPDATE_PROVE_SECS` changes the 60 s.
 
 ## Data, backup
 

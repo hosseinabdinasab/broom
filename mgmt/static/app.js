@@ -54,7 +54,7 @@ function grpBoxes(id,on){const e=document.getElementById(id);if(!e)return;on=on|
 const grpTicked=id=>[...document.querySelectorAll('#'+CSS.escape(id)+' input:checked')].map(e=>e.value);
 
 // ---- tabs: load HTML fragments on demand (/ui/<page>) + only load data for the tab being viewed ----
-const loaders={machines:()=>{loadDispLists().catch(()=>{});loadSessionMarks().then(()=>curPage==='machines'&&allMachines.length&&renderMachines());return loadStatus();},remote:loadRemote,server:loadServer,devices:loadDevices,groups:loadGroups,images:loadImages,games:loadGames,diskless:loadDiskless,maintenance:loadMaint,drivers:loadDrivers,network:loadDhcp,windows:loadCafe,system:()=>{loadCafe();loadUsers();loadTls();},benchmark:loadBench,diagnostics:loadDiag,logs:loadLogs};
+const loaders={machines:()=>{loadDispLists().catch(()=>{});loadSessionMarks().then(()=>curPage==='machines'&&allMachines.length&&renderMachines());return loadStatus();},remote:loadRemote,server:loadServer,devices:loadDevices,groups:loadGroups,images:loadImages,games:loadGames,diskless:loadDiskless,maintenance:loadMaint,drivers:loadDrivers,network:loadDhcp,windows:loadCafe,system:()=>{loadCafe();loadUsers();loadTls();loadUpdate();},benchmark:loadBench,diagnostics:loadDiag,logs:loadLogs};
 const fragCache={};
 let curPage=null;
 async function showPage(p){
@@ -1453,6 +1453,57 @@ async function userPw(name,role){const p=await ask('New password for '+name,'At 
   try{cred=sealFor(name,p);}catch(e){say(document.getElementById('us_msg'),' ✗ '+e.message);return;}
   userCall('/api/users',{name,role,cred},'password of '+name+' changed');}
 async function userDel(name){if(await sure('Delete account '+name+'? Their open sessions end.'))userCall('/api/users/delete',{name},name+' deleted');}
+// ---- Update (update.rs; owners) ----
+let updTimer=null;
+const BUSY_LABEL={iscsi:'PCs connected (iSCSI)',upload:'upload / capture',deploy:'deploy','image-job':'image job',benchmark:'benchmark','add-hardware':'Add hardware','maintenance-vm':'maintenance VM',diagnostics:'diagnostics',packages:'package install'};
+const updBusyText=a=>a.map(b=>`${b.count} × ${BUSY_LABEL[b.kind]||b.kind}${b.detail?' ('+b.detail+')':''}`).join(' · ');
+async function loadUpdate(){clearTimeout(updTimer);if(!me.role)await loadMe();
+  const el=document.getElementById('upd_info');if(!el||me.role!=='owner')return;
+  let s;try{s=await j('/api/update/status');}catch(e){say(el,' ✗ '+e.message);return;}
+  el.innerHTML=`Running <span class="mono">${esc(s.version)}</span> ${s.runtime.kind==='service'?`as the service <span class="mono">${esc(s.runtime.unit)}</span>`:'by hand'} from <span class="mono">${esc(s.exe)}</span>`
+    +(!s.latest?'<br>Latest release: not checked yet.'
+      :s.latest.error?`<br>${ic('err')} Latest release: ${esc(s.latest.error)}`
+      :`<br>Latest release: <span class="mono">${esc(s.latest.tag)}</span> ${s.latest.newer?`${ic('warn')} newer`:`${ic('ok')} you have it`}`);
+  document.getElementById('upd_busy').innerHTML=s.busy?`${ic('warn')} Running now: ${esc(updBusyText(s.activity))}`:`${ic('ok')} Nothing is running on the server.`;
+  const r=s.result,res=document.getElementById('upd_result'),bits=[];
+  if(r)bits.push(`${ic(r.ok?'ok':'err')} ${esc(r.msg)} <span class="text-body-secondary">(${esc(new Date(r.when*1000).toLocaleString())})</span>`
+    +(r.log?`<details><summary>Log of the failed start</summary><pre class="small mono mb-0" style="max-height:18em;overflow:auto">${esc(r.log)}</pre></details>`:''));
+  if(s.note)bits.push(`${ic('warn')} ${esc(s.note)}`);
+  if(s.at)bits.push(`${ic('wait')} Scheduled for ${esc(new Date(s.at*1000).toLocaleString())}`);
+  res.innerHTML=bits.join('<br>')+((r||s.note)?' <button class="btn btn-sm btn-link p-0 ms-2" data-click="updDismiss">Dismiss</button>':'');
+  document.getElementById('upd_auto').checked=!!s.auto;
+  if(curPage==='system')updTimer=setTimeout(loadUpdate,5000);}
+async function updCheck(){const m=document.getElementById('upd_msg');say(m,' ⏳ asking GitHub…');
+  try{await j('/api/update/check',mk({}));say(m,'');}catch(e){say(m,' ✗ '+e.message);}loadUpdate();}
+// Install: the server answers 409 {activity, downgrade} until the sysadmin has seen what a restart cuts off.
+async function updApply(tag){const m=document.getElementById('upd_msg'),body=tag?{tag}:{};let r;
+  say(m,' ⏳ checking…');
+  for(;;){
+    try{r=await j('/api/update/apply',mk(body));break;}
+    catch(e){let d=null;try{d=JSON.parse(e.message);}catch(_){}
+      if(!d||d.error!=='confirm'){say(m,' ✗ '+e.message);return;}
+      const t=[];
+      if(d.activity.length)t.push('Running now: '+updBusyText(d.activity)+'.\n\nUpdating restarts the server and cuts these off.');
+      if(d.downgrade)t.push('This is an OLDER release than the one running. Its database may not understand what the newer one wrote; a copy of the database is kept next to it (bootrom.db.before-'+d.tag+').');
+      if(!await sure(t.join('\n\n')+'\n\nUpdate to '+d.tag+' anyway?')){say(m,'');return;}
+      body.confirm=true;}}
+  if(/^already/.test(r.msg)){say(m,' ✓ '+r.msg);return;}
+  say(m,' ⏳ '+r.msg);
+  let down=false;
+  for(let i=0;i<150;i++){await new Promise(f=>setTimeout(f,2000));
+    try{const x=await fetch('/api/auth/status',{cache:'no-store'});if(x.ok&&(down||i>10)){location.reload();return;}}catch(_){down=true;}}
+  say(m,' ✗ the server did not answer again in 5 minutes — look at its log');}
+const updNow=()=>updApply('');
+function updTag(){const t=document.getElementById('upd_tag').value.trim();
+  if(!/^\d{4}-\d\d-\d\dT\d\d-\d\d-\d\dZ$/.test(t)){say(document.getElementById('upd_msg'),' ✗ a release tag looks like 2026-12-13T00-51-49Z');return;}
+  return updApply(t);}
+async function updAuto(el){const on=el.checked;
+  try{await j('/api/update/settings',mk({auto:on}));toast(on?'Updating by itself (only while nothing runs)':'Automatic updates off');}catch(e){el.checked=!on;toast(e.message,true);}}
+async function updSchedule(){const m=document.getElementById('upd_at_msg'),v=document.getElementById('upd_at').value;
+  if(!v){say(m,' ✗ pick a date and time');return;}
+  await post('/api/update/settings',{at:Math.floor(new Date(v).getTime()/1000)},'upd_at_msg','scheduled',loadUpdate);}
+async function updUnschedule(){await post('/api/update/settings',{clear_at:true},'upd_at_msg','schedule cancelled',loadUpdate);}
+async function updDismiss(){try{await j('/api/update/dismiss',mk({}));}catch(e){toast(e.message,true);}loadUpdate();}
 // ---- HTTPS for the web admin (tls.rs; owners) ----
 const fpFmt=h=>(h||'').toUpperCase().match(/../g)?.join(':')||'';
 async function loadTls(){if(!me.role)await loadMe();const el=document.getElementById('tls_info');if(!el||me.role!=='owner')return;
@@ -1938,7 +1989,7 @@ const ACTIONS={
   loadDrivers,uploadDriver,saveDrvTargets,delDriver,
   loadGroups,editGroup,closeGroup,saveGroup,createGroup,renameGroup,deleteGroup,saveNewMachines,
   loadServer,loadBench,loadBenchHist,logsReload,logsFollow,logsSearch,benchServer,benchRequest:()=>benchAsk(false),benchCancel:()=>benchAsk(true),bSelAll,
-  applyDhcp,savePw,saveCafe,setTimeout_,setPcMenu,tlsOn,tlsUpload,tlsSelfSigned,setZramReserve,setAlert,setSsd,gsMode,setGoldenStreams,logout,
+  applyDhcp,savePw,saveCafe,updCheck,updNow,updTag,updAuto,updSchedule,updUnschedule,updDismiss,setTimeout_,setPcMenu,tlsOn,tlsUpload,tlsSelfSigned,setZramReserve,setAlert,setSsd,gsMode,setGoldenStreams,logout,
   remoteTo,rmGo,rmConnect,rmClose,rmBack,rmWallSize,rmWallFilter,rmWallPrev,rmWallNext,rmQuality,rmFull,rmSas,rmWin,rmAltTab,rmPaste,loadRemote,
 };
 

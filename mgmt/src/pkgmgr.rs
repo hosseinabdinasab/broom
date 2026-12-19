@@ -219,6 +219,11 @@ pub(crate) struct Job {
 
 static JOB: LazyLock<Mutex<Option<Job>>> = LazyLock::new(|| Mutex::new(None));
 
+/// A package install / update is running.
+pub(crate) fn running() -> bool {
+    JOB.lock().as_ref().is_some_and(|j| j.state == "running")
+}
+
 /// A line of output as the page keeps it: printable text, cut short. None = nothing to keep.
 pub(crate) fn clean_line(raw: &str) -> Option<String> {
     // apt and dnf redraw progress with carriage returns: the last redraw is the line.
