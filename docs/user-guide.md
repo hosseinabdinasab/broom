@@ -2,7 +2,7 @@
 title: Broom user guide — set up and run a diskless room, step by step
 description: "The Broom user guide: install the server, network boot, server disks, build and publish goldens, register PCs, versions and rollback, games disks, drivers, remote control, monitoring, backup and troubleshooting."
 date: 2026-10-29T10:00:00+07:00
-last_modified_at: 2026-12-13
+last_modified_at: 2026-12-19
 ---
 
 [← Broom](index.md)
@@ -39,6 +39,16 @@ model and how to build from source.
 ## 2. Install the server {#install}
 
 Use a **fixed directory**: the binary keeps its database and images next to itself.
+
+The quickest way, as root on a Linux server with systemd (it checks the download against the release's `SHA256SUMS`,
+installs the service and prints the setup token; read [the script](https://broom.hainth.edu.vn/install.sh) first if you
+like):
+
+```bash
+curl -fsSL https://broom.hainth.edu.vn/install.sh | sudo bash
+```
+
+Or by hand:
 
 ```bash
 sudo mkdir -p /opt/bootrom && cd /opt/bootrom
@@ -283,8 +293,22 @@ on the image's versions.
 
 **Restore:** stop the service, put the files back, start it.
 
-**Upgrade:** stop the service, replace the binary (check it with `SHA256SUMS` as when installing), start it. The
+**Upgrade:** use **Settings → Update** (owner), or run the install one-liner again, or do it by hand (below). The
 Windows scripts come from the server, so every PC gets the new ones at its next boot without a republish.
+
+- **Settings → Update** shows the running version and the latest release. **Update now** installs the latest;
+  **Update to a release** takes a tag (`2026-12-13T00-51-49Z`), also an older one, to go back; **Auto update** installs
+  a newer release by itself, only while nothing is running; **Update once at** picks a time (it waits while the
+  server is busy and gives up an hour later, saying why).
+- An update **restarts the server**, which cuts off what is running. The page lists it (PCs booted from the server,
+  an upload or Capture, a Deploy, an image job, Add hardware, the maintenance VM, diagnostics, a package install, the
+  benchmark) and asks you to confirm; automatic and scheduled updates wait until the list is empty.
+- The download is checked against the release's `SHA256SUMS`; the old binary stays as `bootrom-mgmt.prev`. If the new
+  one dies in its first minute, the next start puts the old one back and the page shows what went wrong (the journal
+  of the failed start). Going to an *older* release copies the database first (`bootrom.db.before-<tag>`): an older
+  Broom may not understand what a newer one wrote, so keep a backup.
+- It works for a service and for a server started by hand (the binary is replaced where it is).
+- **By hand:** stop the service, replace the binary (check it with `SHA256SUMS` as when installing), start it.
 
 **Forgot the owner password:** stop the service, run `sqlite3 bootrom.db "DELETE FROM config WHERE key='users'"`
 (this removes every account), start it and use the new setup token from the log.

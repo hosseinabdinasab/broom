@@ -3,7 +3,7 @@ title: Broom — open-source diskless boot server for Windows 11 and Linux
 description: Free, open-source diskless boot server. Network-boot a room of Windows 11 or Linux PCs from one golden image, clean on every boot, or capture and deploy a PC's disk. Secure Boot without MOK. One static binary.
 seo: { type: WebSite }
 date: 2026-10-11T23:07:00+07:00
-last_modified_at: 2026-12-13
+last_modified_at: 2026-12-19
 ---
 
 **Broom** network-boots a room of PCs from **one golden image**: every reboot comes up clean. One static binary on
@@ -57,6 +57,14 @@ cafés, gaming centers and school labs, up to ~100 PCs per server
 ## Quick start
 
 On a Linux server (Debian/Ubuntu or Rocky Linux), as root:
+
+One line (installs a new server or updates an existing one; read [the script](https://broom.hainth.edu.vn/install.sh) first if you like):
+
+```bash
+curl -fsSL https://broom.hainth.edu.vn/install.sh | sudo bash
+```
+
+Or step by step:
 
 ```bash
 sudo mkdir -p /opt/bootrom && cd /opt/bootrom

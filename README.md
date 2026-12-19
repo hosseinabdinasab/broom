@@ -101,6 +101,20 @@ going out after a publish and from the iSCSI disks while people play (Windows it
 
 Use a **fixed directory**: the images and the database live next to the binary.
 
+**One line** (Linux x86_64 with systemd, as root; installs a new server, or updates an existing one):
+
+```bash
+curl -fsSL https://broom.hainth.edu.vn/install.sh | sudo bash
+```
+
+It downloads the latest release, checks it against the release's `SHA256SUMS`, puts it in `/opt/bootrom`, installs and
+starts the service and prints the setup token. Run it again later to update (the old binary is kept as
+`bootrom-mgmt.prev`; it refuses while PCs are connected over iSCSI unless you add `--force`). Options go after
+`bash -s --`: `--version <tag>` (a release tag, older ones too), `--dir <path>`, `--verify` (also `gh attestation verify`),
+`--no-service`, and `-- --port 8080` to hand flags to `install-service`. Read the script first if you like:
+<https://broom.hainth.edu.vn/install.sh>. The same steps by hand:
+
+
 ```bash
 sudo mkdir -p /opt/bootrom && cd /opt/bootrom
 sudo curl -fLO https://github.com/morningstar-sudo/broom/releases/latest/download/bootrom-mgmt

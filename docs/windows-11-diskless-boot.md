@@ -2,7 +2,7 @@
 title: Diskless boot Windows 11 over PXE and iSCSI with Broom
 description: "Network-boot Windows 11 Pro or Enterprise on a room of PCs from one golden image with Broom: how it works, what clients need, and setup from an empty Linux server."
 date: 2026-10-11T23:07:00+07:00
-last_modified_at: 2026-12-13
+last_modified_at: 2026-12-19
 ---
 
 [← Broom](index.md)
@@ -38,6 +38,15 @@ base: a new or updated one is installed once (one extra restart) and needs no ne
 ## Steps
 
 ### 1. Start the server
+
+One line, as root on a Linux server with systemd (it checks the download against the release's `SHA256SUMS`, installs
+the service and prints the setup token; read [the script](https://broom.hainth.edu.vn/install.sh) first if you like):
+
+```bash
+curl -fsSL https://broom.hainth.edu.vn/install.sh | sudo bash
+```
+
+Or by hand:
 
 ```bash
 sudo mkdir -p /opt/bootrom && cd /opt/bootrom
