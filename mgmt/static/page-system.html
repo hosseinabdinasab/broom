@@ -56,4 +56,29 @@
     <div class="d-flex flex-wrap gap-2 align-items-center"><input class="form-control form-control-sm" id="timeout" type="number" min="0" max="3600" style="width:90px"> seconds
       <button class="btn btn-sm btn-outline-primary" data-click="setTimeout_">Save</button> <span id="to_msg" class="msg"></span></div>
   </div>
+  <div class="card card-body mb-3" data-owner>
+    <h2 class="h6 text-uppercase text-body-secondary mb-3">Update</h2>
+    <p class="small text-body-secondary mb-2">Broom updates itself from its <b>GitHub releases</b>. The download is checked against the release's <span class="mono">SHA256SUMS</span> (it proves the file is whole, not who built it: <span class="mono">gh attestation verify</span> does that) and the previous binary is kept as <span class="mono">bootrom-mgmt.prev</span>. The server <b>restarts</b>, which cuts off whatever is running: PCs booted from it, a capture, a deploy, an image job.</p>
+    <div id="upd_info" class="small mb-2"></div>
+    <div id="upd_busy" class="small mb-2"></div>
+    <div id="upd_result" class="small mb-2"></div>
+    <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
+      <button class="btn btn-sm btn-outline-secondary" data-click="updCheck">Check now</button>
+      <button class="btn btn-sm btn-primary" data-click="updNow">Update now</button>
+      <span id="upd_msg" class="msg"></span>
+    </div>
+    <div class="d-flex flex-wrap gap-2 align-items-end mb-3">
+      <div><label class="form-label small mb-1" for="upd_tag">Update to a release (its tag; older ones too)</label><input class="form-control form-control-sm mono" id="upd_tag" size="24" placeholder="2026-12-13T00-51-49Z" autocapitalize="none" spellcheck="false"></div>
+      <button class="btn btn-sm btn-outline-primary" data-click="updTag">Update to this tag</button>
+    </div>
+    <div class="form-check form-switch mb-3"><input class="form-check-input" type="checkbox" role="switch" id="upd_auto" data-change="updAuto">
+      <label class="form-check-label small" for="upd_auto">Update by itself when a newer release is out — only while nothing is running on the server</label></div>
+    <div class="d-flex flex-wrap gap-2 align-items-end">
+      <div><label class="form-label small mb-1" for="upd_at">Update once at</label><input class="form-control form-control-sm" id="upd_at" type="datetime-local"></div>
+      <button class="btn btn-sm btn-outline-primary" data-click="updSchedule">Schedule</button>
+      <button class="btn btn-sm btn-outline-secondary" data-click="updUnschedule">Cancel the schedule</button>
+      <span id="upd_at_msg" class="msg"></span>
+    </div>
+    <div class="form-text">A scheduled update waits while something is running and gives up an hour after its time.</div>
+  </div>
 </section>
