@@ -801,3 +801,70 @@ fn open_requests_are_bounded() {
         assert!(!closed(&mut again), "places are free again");
     });
 }
+
+/// Settings → Update (update.rs): who may use it, what it refuses, and its settings round trip. The GitHub side is
+/// covered by tests/unit/update.rs (a fake release server) — this one never reaches the internet.
+#[test]
+fn update_api_contract() {
+    sandbox("update_api_contract", || {
+        let home = Home::new("update_api");
+        let _srv = Server::start(&home);
+        let anon = Http::new();
+        let h = admin(&home);
+        assert_eq!(anon.get("/api/update/status").status, 401);
+
+        let sk = h.sk.unwrap();
+        assert_eq!(
+            h.post(
+                "/api/users",
+                &json!({"name": "staff1", "role": "staff", "cred": pw::seal(&sk, "staff1", "staff-pass-1")})
+            )
+            .status,
+            200
+        );
+        let s = pw::sign_in("staff1", "staff-pass-1").unwrap();
+        assert_eq!(s.get("/api/update/status").status, 200, "staff can look");
+        for p in ["check", "apply", "settings", "dismiss"] {
+            assert_eq!(
+                s.post(&format!("/api/update/{p}"), &json!({})).status,
+                403,
+                "staff may not {p}"
+            );
+        }
+
+        let st = h.get("/api/update/status").json();
+        assert_eq!(st["auto"], false);
+        assert!(st["runtime"]["kind"].is_string(), "{st}");
+        assert!(st["activity"].is_array() && st["busy"] == false, "{st}");
+
+        // A tag is checked before it goes anywhere.
+        for bad in ["../x", "latest", "2026-12-13T00-51-49Z/..", "2026-12-13T00:51:49Z"] {
+            assert_eq!(
+                h.post("/api/update/apply", &json!({"tag": bad})).status,
+                400,
+                "{bad}"
+            );
+        }
+
+        // Settings: auto on/off, a schedule that must lie ahead, and cleared again.
+        assert_eq!(h.post("/api/update/settings", &json!({"auto": true})).status, 200);
+        assert_eq!(h.get("/api/update/status").json()["auto"], true);
+        let now = h.get("/api/update/status").json()["now"].as_u64().unwrap();
+        assert_eq!(
+            h.post("/api/update/settings", &json!({"at": now - 10})).status,
+            400,
+            "a time that has passed"
+        );
+        assert_eq!(
+            h.post("/api/update/settings", &json!({"at": now + 7200})).status,
+            200
+        );
+        assert_eq!(h.get("/api/update/status").json()["at"], now + 7200);
+        assert_eq!(
+            h.post("/api/update/settings", &json!({"clear_at": true})).status,
+            200
+        );
+        assert!(h.get("/api/update/status").json()["at"].is_null());
+        assert_eq!(h.post("/api/update/settings", &json!({"auto": false})).status, 200);
+    });
+}

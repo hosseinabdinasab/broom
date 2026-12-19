@@ -518,3 +518,156 @@ fn install_leaves_the_marker_and_a_manual_restart_failure_rolls_back() {
     let _ = d;
     let _ = d2;
 }
+
+// ---------- auto update and schedule ----------
+
+use std::cell::{Cell, RefCell};
+
+struct Fake {
+    busy: Vec<Busy>,
+    latest: Result<Release, String>,
+    installed: RefCell<Vec<String>>,
+    asked: Cell<usize>,
+}
+impl Fake {
+    fn new(latest_tag: &str) -> Fake {
+        Fake {
+            busy: vec![],
+            latest: Ok(release("http://x", latest_tag)),
+            installed: RefCell::new(vec![]),
+            asked: Cell::new(0),
+        }
+    }
+}
+impl Deps for Fake {
+    fn version(&self) -> String {
+        CUR.to_string()
+    }
+    fn activity(&self) -> Vec<Busy> {
+        self.busy.clone()
+    }
+    fn latest(&self) -> Result<Release, String> {
+        self.asked.set(self.asked.get() + 1);
+        self.latest.clone()
+    }
+    fn install(&self, rel: &Release) -> Result<(), String> {
+        self.installed.borrow_mut().push(rel.tag.clone());
+        Ok(())
+    }
+}
+
+fn busy_one() -> Vec<Busy> {
+    vec![Busy {
+        kind: "iscsi".into(),
+        detail: "10.0.0.5".into(),
+        count: 1,
+    }]
+}
+
+#[test]
+fn schedule_outcome_table() {
+    let at = 1_000_000;
+    assert_eq!(schedule_outcome(at, at - 1, false), Sched::NotYet);
+    assert_eq!(schedule_outcome(at, at - 1, true), Sched::NotYet);
+    assert_eq!(schedule_outcome(at, at, false), Sched::Run);
+    assert_eq!(schedule_outcome(at, at + 5000, false), Sched::Run);
+    assert_eq!(schedule_outcome(at, at, true), Sched::Wait);
+    assert_eq!(schedule_outcome(at, at + 3599, true), Sched::Wait);
+    assert_eq!(schedule_outcome(at, at + 3600, true), Sched::GiveUp);
+}
+
+/// A tag that is "the running version" even in a test build, whose own VERSION is "dev".
+const CUR: &str = "2026-12-19T00-00-00Z";
+
+#[test]
+fn auto_runs_only_when_idle_and_newer() {
+    let on = Settings {
+        auto: true,
+        at: None,
+    };
+    let t0 = 10_000;
+    // newer and idle → installed once
+    let mut bg = Bg::default();
+    let f = Fake::new("2999-01-01T00-00-00Z");
+    assert!(matches!(tick(&on, t0, &f, &mut bg), Did::Installed(_)));
+    assert_eq!(f.installed.borrow().len(), 1);
+    // newer but busy → not installed; later, idle → installed WITHOUT asking GitHub again
+    let mut bg = Bg::default();
+    let mut f = Fake::new("2999-01-01T00-00-00Z");
+    f.busy = busy_one();
+    assert!(matches!(tick(&on, t0, &f, &mut bg), Did::Nothing));
+    assert!(f.installed.borrow().is_empty());
+    f.busy = vec![];
+    assert!(matches!(tick(&on, t0 + 60, &f, &mut bg), Did::Installed(_)));
+    assert_eq!(f.asked.get(), 1);
+    // same tag → nothing, and no second GitHub question within the hour
+    let mut bg = Bg::default();
+    let f = Fake::new(CUR);
+    assert!(matches!(tick(&on, t0, &f, &mut bg), Did::Nothing));
+    assert!(matches!(tick(&on, t0 + 60, &f, &mut bg), Did::Nothing));
+    assert_eq!((f.installed.borrow().len(), f.asked.get()), (0, 1));
+    assert!(matches!(tick(&on, t0 + 3600, &f, &mut bg), Did::Nothing));
+    assert_eq!(f.asked.get(), 2);
+    // auto off → nothing, GitHub not even asked
+    let off = Settings {
+        auto: false,
+        at: None,
+    };
+    let f = Fake::new("2999-01-01T00-00-00Z");
+    assert!(matches!(
+        tick(&off, t0, &f, &mut Bg::default()),
+        Did::Nothing
+    ));
+    assert_eq!((f.installed.borrow().len(), f.asked.get()), (0, 0));
+}
+
+#[test]
+fn auto_never_downgrades() {
+    let on = Settings {
+        auto: true,
+        at: None,
+    };
+    let f = Fake::new("2000-01-01T00-00-00Z");
+    assert!(matches!(
+        tick(&on, 10_000, &f, &mut Bg::default()),
+        Did::Nothing
+    ));
+    assert!(f.installed.borrow().is_empty());
+}
+
+#[test]
+fn schedule_runs_waits_and_gives_up() {
+    let at = 50_000;
+    let s = Settings {
+        auto: false,
+        at: Some(at),
+    };
+    let new = "2999-01-01T00-00-00Z";
+    let f = Fake::new(new);
+    assert!(matches!(
+        tick(&s, at - 1, &f, &mut Bg::default()),
+        Did::Nothing
+    ));
+    assert_eq!(f.asked.get(), 0);
+    assert!(matches!(
+        tick(&s, at, &f, &mut Bg::default()),
+        Did::ScheduleInstalled(_)
+    ));
+    let mut busy = Fake::new(new);
+    busy.busy = busy_one();
+    assert!(matches!(
+        tick(&s, at + 60, &busy, &mut Bg::default()),
+        Did::Nothing
+    ));
+    assert!(matches!(
+        tick(&s, at + 3600, &busy, &mut Bg::default()),
+        Did::ScheduleGaveUp(_)
+    ));
+    assert!(busy.installed.borrow().is_empty());
+    // already current at the time → the schedule is spent without an install
+    let cur = Fake::new(CUR);
+    assert!(matches!(
+        tick(&s, at, &cur, &mut Bg::default()),
+        Did::ScheduleDone
+    ));
+}

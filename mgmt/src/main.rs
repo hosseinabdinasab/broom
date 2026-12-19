@@ -601,6 +601,7 @@ async fn main() {
 
     // Server resources every 2 s → web pages (alert banner over the threshold, Server page).
     tokio::spawn(sysmon::run(state.clone()));
+    tokio::spawn(update::background(state.clone())); // auto update + schedule
 
     let app = Router::new()
         .route("/login", get(login_page)) // standalone sign-in page (auth.rs); public
@@ -628,6 +629,7 @@ async fn main() {
         .route("/boot/maint", get(boot::maint)) // a golden's maintenance machine: install from ISO / boot writable
         .route("/api/boot/local", axum::routing::post(boot::local)) // legacy BIOS: next boot → local disk, once
         .route("/broom-capture", get(capture_bin)) // this binary, for that stage
+        .merge(update::routes()) // Settings → Update: self-update from GitHub releases
         .merge(images::routes()) // images, versions, upload, publish
         .merge(drivers::routes()) // Windows driver packages
         .merge(games::routes()) // games disks (Windows)

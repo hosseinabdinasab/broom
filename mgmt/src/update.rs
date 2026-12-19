@@ -88,6 +88,8 @@ pub(crate) enum Step {
 /// `current` = the running version, `found` = the tag of the release the target resolved to. Tags are timestamps, so
 /// a string compare orders them.
 pub(crate) fn decide(current: &str, target: &Target, found: &str) -> Step {
+    // A build with no release tag ("dev": cargo run / cargo test) is older than every release.
+    let current = if valid_tag(current) { current } else { "" };
     match target {
         Target::Latest if found > current => Step::Install,
         Target::Latest => Step::UpToDate,
@@ -676,6 +678,463 @@ fn backup_db(db: &Path, tag: &str) -> Result<(), String> {
         }
     }
     Ok(())
+}
+
+// ---------- auto update and schedule ----------
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) enum Sched {
+    NotYet,
+    Run,
+    /// Due, but the server is busy: asked again each minute.
+    Wait,
+    /// Still busy an hour after its time: the schedule is dropped.
+    GiveUp,
+}
+
+/// How long a due schedule keeps waiting for a busy server.
+pub(crate) const SCHEDULE_PATIENCE: u64 = 3600;
+/// How often the automatic mode asks GitHub.
+pub(crate) const AUTO_EVERY: u64 = 3600;
+
+pub(crate) fn schedule_outcome(at: u64, now: u64, busy: bool) -> Sched {
+    if now < at {
+        Sched::NotYet
+    } else if !busy {
+        Sched::Run
+    } else if now - at < SCHEDULE_PATIENCE {
+        Sched::Wait
+    } else {
+        Sched::GiveUp
+    }
+}
+
+/// What the background task reads from the config each minute.
+#[derive(Debug, Clone, Copy, Default)]
+pub(crate) struct Settings {
+    pub auto: bool,
+    pub at: Option<u64>,
+}
+
+/// The background task's memory between two ticks.
+#[derive(Debug, Default)]
+pub(crate) struct Bg {
+    /// When GitHub was last asked (seconds).
+    pub checked: Option<u64>,
+    /// A newer release found while the server was busy: installed as soon as it is idle.
+    pub waiting: Option<Release>,
+}
+
+/// What the tick does about the world; the tests fake it.
+pub(crate) trait Deps {
+    fn activity(&self) -> Vec<Busy>;
+    fn latest(&self) -> Result<Release, String>;
+    fn install(&self, rel: &Release) -> Result<(), String>;
+    /// The running version (a test says which).
+    fn version(&self) -> String {
+        crate::VERSION.to_string()
+    }
+}
+
+#[derive(Debug, PartialEq)]
+pub(crate) enum Did {
+    Nothing,
+    /// Auto update installed this tag.
+    Installed(String),
+    /// The schedule installed this tag (the caller clears the schedule).
+    ScheduleInstalled(String),
+    /// The schedule's time came and the server already runs the latest release.
+    ScheduleDone,
+    /// Still busy an hour after the time: the list of what was running.
+    ScheduleGaveUp(String),
+    Error(String),
+}
+
+fn describe(b: &[Busy]) -> String {
+    b.iter()
+        .map(|b| {
+            format!(
+                "{} × {}{}",
+                b.count,
+                b.kind,
+                if b.detail.is_empty() {
+                    String::new()
+                } else {
+                    format!(" ({})", b.detail)
+                }
+            )
+        })
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+/// One pass of the background task (every minute). Only ever installs the LATEST release, never an older one.
+pub(crate) fn tick(s: &Settings, now: u64, d: &dyn Deps, bg: &mut Bg) -> Did {
+    if let Some(at) = s.at {
+        let busy = d.activity();
+        match schedule_outcome(at, now, !busy.is_empty()) {
+            Sched::NotYet => {}
+            Sched::Wait => return Did::Nothing,
+            Sched::GiveUp => return Did::ScheduleGaveUp(describe(&busy)),
+            Sched::Run => {
+                return match d.latest() {
+                    Err(e) => Did::Error(e),
+                    Ok(rel) if decide(&d.version(), &Target::Latest, &rel.tag) == Step::Install => {
+                        match d.install(&rel) {
+                            Ok(()) => Did::ScheduleInstalled(rel.tag),
+                            Err(e) => Did::Error(e),
+                        }
+                    }
+                    Ok(_) => Did::ScheduleDone,
+                };
+            }
+        }
+    }
+    if !s.auto {
+        return Did::Nothing;
+    }
+    if bg.waiting.is_none()
+        && bg
+            .checked
+            .is_none_or(|c| now.saturating_sub(c) >= AUTO_EVERY)
+    {
+        bg.checked = Some(now);
+        match d.latest() {
+            Err(e) => return Did::Error(e),
+            Ok(rel) if decide(&d.version(), &Target::Latest, &rel.tag) == Step::Install => {
+                bg.waiting = Some(rel)
+            }
+            Ok(_) => {}
+        }
+    }
+    if let Some(rel) = bg.waiting.clone()
+        && d.activity().is_empty()
+    {
+        bg.waiting = None;
+        return match d.install(&rel) {
+            Ok(()) => Did::Installed(rel.tag),
+            Err(e) => Did::Error(e),
+        };
+    }
+    Did::Nothing
+}
+
+// ---------- the web API and the background task ----------
+
+use crate::SharedState;
+use crate::api::{ApiError, bad, ise};
+use axum::{
+    Json, Router,
+    extract::State,
+    http::StatusCode,
+    routing::{get, post},
+};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Mutex, OnceLock};
+
+const KEY_AUTO: &str = "update_auto";
+const KEY_AT: &str = "update_at";
+const KEY_NOTE: &str = "update_note";
+
+pub fn routes() -> Router<SharedState> {
+    Router::new()
+        .route("/api/update/status", get(status))
+        .route("/api/update/check", post(check))
+        .route("/api/update/apply", post(apply))
+        .route("/api/update/settings", post(settings))
+        .route("/api/update/dismiss", post(dismiss))
+}
+
+/// Where this server runs: asked once (it asks systemd), then kept.
+fn env() -> Result<Env, String> {
+    static ENV: OnceLock<Env> = OnceLock::new();
+    if let Some(e) = ENV.get() {
+        return Ok(e.clone());
+    }
+    let e = current_env()?;
+    Ok(ENV.get_or_init(|| e).clone())
+}
+
+/// The last answer of GitHub for "latest": (when, release or the error).
+static LATEST: Mutex<Option<(u64, Result<Release, String>)>> = Mutex::new(None);
+
+fn fetch_latest() -> Result<Release, String> {
+    let r = fetch_release(&Target::Latest);
+    *LATEST.lock().unwrap() = Some((crate::now_secs(), r.clone()));
+    r
+}
+
+/// One update at a time; kept set after a successful install (the process is about to be replaced).
+static RUNNING: AtomicBool = AtomicBool::new(false);
+
+struct Lock;
+impl Lock {
+    fn take() -> Result<Lock, String> {
+        RUNNING
+            .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+            .map(|_| Lock)
+            .map_err(|_| "an update is already running".to_string())
+    }
+}
+impl Drop for Lock {
+    fn drop(&mut self) {
+        RUNNING.store(false, Ordering::SeqCst);
+    }
+}
+
+/// The restart, a moment later: the page's request has its answer first. A manual run whose exec fails is rolled back
+/// here (the old process is still the one running).
+struct Later;
+impl Restarter for Later {
+    fn restart(&self, env: &Env) -> Result<(), String> {
+        let env = env.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(700));
+            if let Err(e) = RealRestarter.restart(&env) {
+                tracing::error!("update: restart failed: {e}");
+                if env.runtime == Runtime::Manual {
+                    let tag = read_pending(&env.exe).map(|p| p.to).unwrap_or_default();
+                    swap_back(&env.exe);
+                    let _ = std::fs::remove_file(pending_path(&env.exe));
+                    write_result(
+                        &env.exe,
+                        false,
+                        &tag,
+                        format!("the restart failed ({e}); rolled back to the previous version"),
+                        String::new(),
+                    );
+                    RUNNING.store(false, Ordering::SeqCst);
+                }
+            }
+        });
+        Ok(())
+    }
+}
+
+/// The whole pipeline under the lock; `Ok` = installed, the restart is under way.
+fn run_locked(rel: &Release, step: &Step) -> Result<(), String> {
+    let lock = Lock::take()?;
+    let env = env()?;
+    install(&env, rel, step, &Later)?;
+    std::mem::forget(lock);
+    Ok(())
+}
+
+struct Real(SharedState);
+impl Deps for Real {
+    fn activity(&self) -> Vec<Busy> {
+        activity(&self.0)
+    }
+    fn latest(&self) -> Result<Release, String> {
+        fetch_latest()
+    }
+    fn install(&self, rel: &Release) -> Result<(), String> {
+        run_locked(rel, &Step::Install)
+    }
+}
+
+fn cfg_settings(st: &SharedState) -> Settings {
+    Settings {
+        auto: st.db.get_config(KEY_AUTO, "0") == "1",
+        at: st.db.get_config(KEY_AT, "").parse().ok(),
+    }
+}
+
+/// Every minute: the automatic mode and the schedule.
+pub(crate) async fn background(st: SharedState) {
+    let mut bg = Bg::default();
+    loop {
+        tokio::time::sleep(std::time::Duration::from_secs(60)).await;
+        let s = cfg_settings(&st);
+        if !s.auto && s.at.is_none() {
+            continue;
+        }
+        let now = crate::now_secs();
+        let st2 = st.clone();
+        let (did, back) = tokio::task::spawn_blocking(move || {
+            let d = tick(&s, now, &Real(st2), &mut bg);
+            (d, bg)
+        })
+        .await
+        .unwrap_or_else(|e| (Did::Error(e.to_string()), Bg::default()));
+        bg = back;
+        let note = |t: String| {
+            let _ = st.db.set_config(KEY_NOTE, &t);
+        };
+        let spent = || {
+            let _ = st.db.set_config(KEY_AT, "");
+        };
+        match did {
+            Did::Nothing => {}
+            Did::Installed(t) => tracing::info!("auto update: installed {t}, restarting"),
+            Did::ScheduleInstalled(t) => {
+                tracing::info!("scheduled update: installed {t}, restarting");
+                spent();
+            }
+            Did::ScheduleDone => {
+                spent();
+                note("Scheduled update: the server already runs the latest release.".into());
+            }
+            Did::ScheduleGaveUp(list) => {
+                spent();
+                note(format!(
+                    "Scheduled update skipped: the server was still busy an hour after its time ({list})."
+                ));
+            }
+            Did::Error(e) => {
+                tracing::warn!("update: {e}");
+                note(format!("Update check failed: {e}"));
+                if s.at.is_some_and(|at| now >= at + SCHEDULE_PATIENCE) {
+                    spent();
+                }
+            }
+        }
+    }
+}
+
+fn status_json(st: &SharedState) -> Result<serde_json::Value, String> {
+    let e = env()?;
+    let latest = LATEST.lock().unwrap().clone();
+    let latest = latest.map(|(when, r)| match r {
+        Ok(rel) => serde_json::json!({
+            "when": when, "tag": rel.tag,
+            "newer": decide(crate::VERSION, &Target::Latest, &rel.tag) == Step::Install,
+        }),
+        Err(err) => serde_json::json!({"when": when, "error": err}),
+    });
+    let s = cfg_settings(st);
+    let act = activity(st);
+    Ok(serde_json::json!({
+        "version": crate::VERSION,
+        "runtime": e.runtime,
+        "exe": e.exe.to_string_lossy(),
+        "latest": latest,
+        "auto": s.auto,
+        "at": s.at,
+        "note": st.db.get_config(KEY_NOTE, ""),
+        "result": read_result(&e.exe),
+        "busy": !act.is_empty(),
+        "activity": act,
+        "now": crate::now_secs(),
+    }))
+}
+
+async fn blocking<T: Send + 'static>(
+    f: impl FnOnce() -> Result<T, ApiError> + Send + 'static,
+) -> Result<T, ApiError> {
+    tokio::task::spawn_blocking(f).await.map_err(ise)?
+}
+
+/// GET /api/update/status — everything the panel shows.
+async fn status(State(st): State<SharedState>) -> Result<Json<serde_json::Value>, ApiError> {
+    blocking(move || status_json(&st).map(Json).map_err(ise)).await
+}
+
+/// POST /api/update/check — ask GitHub now.
+async fn check(State(st): State<SharedState>) -> Result<Json<serde_json::Value>, ApiError> {
+    blocking(move || {
+        let _ = fetch_latest(); // its error is part of the status
+        status_json(&st).map(Json).map_err(ise)
+    })
+    .await
+}
+
+#[derive(Deserialize)]
+struct Apply {
+    /// A release tag; none = the latest.
+    #[serde(default)]
+    tag: Option<String>,
+    /// The sysadmin saw the list of what is running (or the downgrade warning) and goes on.
+    #[serde(default)]
+    confirm: bool,
+}
+
+/// POST /api/update/apply {tag?, confirm?} — install now. 409 + {activity, downgrade} until `confirm` when something is
+/// running or the release is older; the answer comes before the restart.
+async fn apply(
+    State(st): State<SharedState>,
+    Json(b): Json<Apply>,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    let target = match b.tag.as_deref().map(str::trim).filter(|t| !t.is_empty()) {
+        Some(t) if valid_tag(t) => Target::Tag(t.to_string()),
+        Some(t) => {
+            return Err(bad(format!(
+                "{t:?} is not a release tag (like 2026-12-13T00-51-49Z)"
+            )));
+        }
+        None => Target::Latest,
+    };
+    blocking(move || {
+        if RUNNING.load(Ordering::SeqCst) {
+            return Err((StatusCode::LOCKED, "an update is already running".into()));
+        }
+        let rel = fetch_release(&target).map_err(bad)?;
+        let step = decide(crate::VERSION, &target, &rel.tag);
+        if step == Step::UpToDate {
+            return Ok(Json(
+                serde_json::json!({"ok": true, "msg": format!("already running {}", rel.tag)}),
+            ));
+        }
+        let act = activity(&st);
+        if (!act.is_empty() || step == Step::Downgrade) && !b.confirm {
+            let body = serde_json::json!({
+                "error": "confirm", "tag": rel.tag,
+                "activity": act, "downgrade": step == Step::Downgrade,
+            });
+            return Err((StatusCode::CONFLICT, body.to_string()));
+        }
+        tracing::warn!(
+            "update: installing {} ({step:?}) — the server restarts",
+            rel.tag
+        );
+        run_locked(&rel, &step).map_err(bad)?;
+        Ok(Json(
+            serde_json::json!({"ok": true, "msg": format!("installed {}, restarting…", rel.tag)}),
+        ))
+    })
+    .await
+}
+
+#[derive(Deserialize)]
+struct SettingsBody {
+    auto: Option<bool>,
+    /// Unix seconds of a one-shot update.
+    at: Option<u64>,
+    #[serde(default)]
+    clear_at: bool,
+}
+
+/// POST /api/update/settings {auto?, at?, clear_at?}
+async fn settings(
+    State(st): State<SharedState>,
+    Json(b): Json<SettingsBody>,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    if let Some(at) = b.at
+        && at <= crate::now_secs()
+    {
+        return Err(bad("that time has already passed"));
+    }
+    if let Some(a) = b.auto {
+        st.db
+            .set_config(KEY_AUTO, if a { "1" } else { "0" })
+            .map_err(ise)?;
+    }
+    if let Some(at) = b.at {
+        st.db.set_config(KEY_AT, &at.to_string()).map_err(ise)?;
+        st.db.set_config(KEY_NOTE, "").map_err(ise)?;
+    } else if b.clear_at {
+        st.db.set_config(KEY_AT, "").map_err(ise)?;
+    }
+    Ok(crate::api::ok())
+}
+
+/// POST /api/update/dismiss — the last result and note are read.
+async fn dismiss(State(st): State<SharedState>) -> Result<Json<serde_json::Value>, ApiError> {
+    if let Ok(e) = env() {
+        let _ = std::fs::remove_file(result_path(&e.exe));
+    }
+    st.db.set_config(KEY_NOTE, "").map_err(ise)?;
+    Ok(crate::api::ok())
 }
 
 #[cfg(test)]
