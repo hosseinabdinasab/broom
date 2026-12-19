@@ -58,6 +58,7 @@ mod setup;
 mod sysmon;
 mod tftp;
 mod tls;
+mod update;
 mod users;
 mod versions;
 mod vhdx;
