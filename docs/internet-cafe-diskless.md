@@ -3,7 +3,7 @@ title: Free diskless boot for internet cafés with Broom — Windows 11 without 
 description: "Free, open-source diskless boot for internet cafés and gaming centers: a one-file Linux server, Windows 11 clients booting over the network, clean after every restart."
 date: 2026-10-18T10:00:00+07:00
 redirect_from: [/bootrom-quan-net.html]
-last_modified_at: 2026-12-13
+last_modified_at: 2026-12-19
 faq:
   - q: Is Broom free?
     a: Yes. It is licensed Apache-2.0, can be used in a commercial café, and has no per-PC fee.
@@ -62,6 +62,15 @@ installed or deleted is gone.
 ## Steps
 
 ### 1. Start the server
+
+One line, as root on a Linux server with systemd (it checks the download against the release's `SHA256SUMS`, installs
+the service and prints the setup token; read [the script](https://broom.hainth.edu.vn/install.sh) first if you like):
+
+```bash
+curl -fsSL https://broom.hainth.edu.vn/install.sh | sudo bash
+```
+
+Or by hand:
 
 ```bash
 sudo mkdir -p /opt/bootrom && cd /opt/bootrom

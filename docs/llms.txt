@@ -14,5 +14,6 @@ Broom is free and open source (Apache-2.0), maintained by Nguyễn Trung Hoàng 
 
 ## Links
 - [Source code and full manual](https://github.com/morningstar-sudo/broom)
+- [Install or update (one line)](https://broom.hainth.edu.vn/install.sh): `curl -fsSL https://broom.hainth.edu.vn/install.sh | sudo bash`
 - [Latest release](https://github.com/morningstar-sudo/broom/releases/latest)
 - [Author](https://hainth.edu.vn/)
