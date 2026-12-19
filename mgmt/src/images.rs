@@ -524,9 +524,11 @@ fn upload_ready(st: &SharedState, name: &str) -> Result<(), ApiError> {
 /// POST /api/images/upload-start {name} — fresh upload folder (drops a half-done earlier upload).
 async fn upload_start(
     State(st): State<SharedState>,
+    axum::extract::ConnectInfo(peer): axum::extract::ConnectInfo<std::net::SocketAddr>,
     Json(b): Json<UploadName>,
 ) -> Result<Json<serde_json::Value>, ApiError> {
     upload_ready(&st, &b.name)?;
+    crate::activity::touch("upload", &peer.ip().to_string(), &b.name);
     let dir = upload_dir(&b.name);
     let _ = tokio::fs::remove_dir_all(&dir).await;
     tokio::fs::create_dir_all(&dir).await.map_err(ise)?;
@@ -546,9 +548,12 @@ struct ChunkQuery {
 /// Chunks may arrive in any order, in parallel, or twice (retry): each is written at its own offset.
 async fn upload_chunk(
     State(st): State<SharedState>,
+    axum::extract::ConnectInfo(peer): axum::extract::ConnectInfo<std::net::SocketAddr>,
     Query(q): Query<ChunkQuery>,
     body: Body,
 ) -> Result<Json<serde_json::Value>, ApiError> {
+    // The whole request (the body streams in) counts as work in flight for the self-update (activity.rs).
+    let _busy = crate::activity::hold("upload", &peer.ip().to_string(), &q.name);
     // Don't accept new chunks for an image whose publish/rollback job is running: the staging upload it feeds
     // would be consumed by the wrong job. Cheap in-memory check (no DB hit per chunk).
     if st.job_running(&q.name) {
@@ -628,9 +633,12 @@ pub(crate) async fn write_chunk(
 /// POST /api/images/upload-done {name} — convert (→ raw) + publish in the BACKGROUND; the web polls /api/images/job.
 async fn upload_done(
     State(st): State<SharedState>,
+    axum::extract::ConnectInfo(peer): axum::extract::ConnectInfo<std::net::SocketAddr>,
     Json(b): Json<UploadName>,
 ) -> Result<Json<serde_json::Value>, ApiError> {
     upload_ready(&st, &b.name)?;
+    // The upload ends here; the publish that follows is an image job, which the self-update counts by itself.
+    crate::activity::finish("upload", &peer.ip().to_string());
     let dir = upload_dir(&b.name);
     let (mut n, mut size) = (0, 0u64);
     let mut rd = tokio::fs::read_dir(&dir)
