@@ -107,6 +107,15 @@ pub(crate) enum Runtime {
     Manual,
 }
 
+/// The `*.service` a /proc/self/cgroup names (cgroup v2 `0::/system.slice/x.service`, v1 `1:name=systemd:/…`).
+pub(crate) fn unit_in(cgroup: &str) -> Option<String> {
+    cgroup.lines().find_map(|l| {
+        let path = l.rsplit(':').next()?;
+        let last = path.rsplit('/').next()?;
+        last.ends_with(".service").then(|| last.to_string())
+    })
+}
+
 /// `cgroup` = /proc/self/cgroup, `invocation_id` = systemd set INVOCATION_ID, `exec_start` = what
 /// `systemctl show -p ExecStart <unit>` says, `exe` = the running binary. A service only when all of it agrees: the
 /// unit really starts this very file.
@@ -116,12 +125,7 @@ pub(crate) fn detect_runtime(
     exec_start: Option<&str>,
     exe: &str,
 ) -> Runtime {
-    let unit = cgroup.lines().find_map(|l| {
-        let path = l.rsplit(':').next()?;
-        let last = path.rsplit('/').next()?;
-        last.ends_with(".service").then(|| last.to_string())
-    });
-    match (unit, invocation_id, exec_start) {
+    match (unit_in(cgroup), invocation_id, exec_start) {
         (Some(u), true, Some(es)) if es.contains(exe) => Runtime::Service(u),
         _ => Runtime::Manual,
     }
@@ -132,13 +136,18 @@ pub(crate) fn clean_exe(path: &str) -> String {
     path.strip_suffix(" (deleted)").unwrap_or(path).to_string()
 }
 
+/// The API root: BROOM_UPDATE_API (set by whoever starts the server: the tests, a mirror) or GitHub.
+fn api_root() -> String {
+    std::env::var("BROOM_UPDATE_API").unwrap_or_else(|_| API_ROOT.to_string())
+}
+
 /// GitHub's address for the latest release, or for one tag (a `Tag` is validated by the caller first).
 pub(crate) fn api_url(t: &Target) -> String {
     match t {
-        Target::Latest => format!("{API_ROOT}/releases/latest"),
+        Target::Latest => format!("{}/releases/latest", api_root()),
         Target::Tag(tag) => {
             assert!(valid_tag(tag), "tag validated before it reaches a URL");
-            format!("{API_ROOT}/releases/tags/{tag}")
+            format!("{}/releases/tags/{tag}", api_root())
         }
     }
 }
@@ -264,6 +273,219 @@ pub(crate) fn activity(st: &crate::SharedState) -> Vec<Busy> {
         diagnostics: crate::diag::active_count(),
         packages: crate::pkgmgr::running(),
     })
+}
+
+// ---------- install ----------
+
+use std::path::{Path, PathBuf};
+
+/// The release binary is a few tens of MB; this only stops a runaway download.
+const BIN_MAX: u64 = 256 << 20;
+
+/// Where the running server lives and how it was started.
+#[derive(Debug, Clone)]
+pub(crate) struct Env {
+    pub exe: PathBuf,
+    /// The SQLite database (copied before a downgrade).
+    pub db: PathBuf,
+    pub runtime: Runtime,
+}
+
+/// How the server restarts itself; a trait so the tests do not restart the test process.
+pub(crate) trait Restarter {
+    fn restart(&self, env: &Env) -> Result<(), String>;
+}
+
+pub(crate) struct RealRestarter;
+
+impl Restarter for RealRestarter {
+    fn restart(&self, env: &Env) -> Result<(), String> {
+        use std::os::unix::process::CommandExt;
+        match &env.runtime {
+            Runtime::Service(unit) => {
+                let out = std::process::Command::new("systemctl")
+                    .args(["restart", unit])
+                    .output()
+                    .map_err(|e| format!("systemctl: {e}"))?;
+                if out.status.success() {
+                    Ok(())
+                } else {
+                    Err(format!(
+                        "systemctl restart {unit}: {}",
+                        String::from_utf8_lossy(&out.stderr).trim()
+                    ))
+                }
+            }
+            // The same binary again, in this process's place, with the arguments it was started with. exec only
+            // returns when it failed.
+            Runtime::Manual => Err(std::process::Command::new(&env.exe)
+                .args(std::env::args_os().skip(1))
+                .exec()
+                .to_string()),
+        }
+    }
+}
+
+/// The running server's place and kind, read from /proc and (for a service) systemd.
+pub(crate) fn current_env() -> Result<Env, String> {
+    let exe = std::fs::read_link("/proc/self/exe").map_err(|e| format!("/proc/self/exe: {e}"))?;
+    let exe = PathBuf::from(clean_exe(&exe.to_string_lossy()));
+    let cgroup = std::fs::read_to_string("/proc/self/cgroup").unwrap_or_default();
+    let exec_start = unit_in(&cgroup).and_then(|u| {
+        let o = std::process::Command::new("systemctl")
+            .args(["show", "-p", "ExecStart", &u])
+            .output()
+            .ok()?;
+        o.status
+            .success()
+            .then(|| String::from_utf8_lossy(&o.stdout).to_string())
+    });
+    let runtime = detect_runtime(
+        &cgroup,
+        std::env::var_os("INVOCATION_ID").is_some(),
+        exec_start.as_deref(),
+        &exe.to_string_lossy(),
+    );
+    Ok(Env {
+        exe,
+        db: crate::home().join("bootrom.db"),
+        runtime,
+    })
+}
+
+/// A release from GitHub: the latest, or the one of a tag (validated first: it goes into a URL).
+pub(crate) fn fetch_release(t: &Target) -> Result<Release, String> {
+    if let Target::Tag(tag) = t
+        && !valid_tag(tag)
+    {
+        return Err(format!(
+            "{tag:?} is not a release tag (like 2026-12-13T00-51-49Z)"
+        ));
+    }
+    let agent: ureq::Agent = ureq::Agent::config_builder()
+        .timeout_global(Some(std::time::Duration::from_secs(15)))
+        .build()
+        .into();
+    let url = api_url(t);
+    let mut resp = agent
+        .get(&url)
+        .header("User-Agent", "broom-update")
+        .header("Accept", "application/vnd.github+json")
+        .call()
+        .map_err(|e| match e {
+            ureq::Error::StatusCode(404) => match t {
+                Target::Tag(tag) => format!("there is no release {tag}"),
+                Target::Latest => "GitHub has no release".to_string(),
+            },
+            ureq::Error::StatusCode(403 | 429) => {
+                "GitHub refused the request (rate limit): try again later".to_string()
+            }
+            e => format!("GitHub: {e}"),
+        })?;
+    let body = resp
+        .body_mut()
+        .read_to_string()
+        .map_err(|e| format!("GitHub: {e}"))?;
+    let rel = parse_release(&body)?;
+    if let Target::Tag(tag) = t
+        && &rel.tag != tag
+    {
+        return Err(format!("asked for {tag}, GitHub answered {}", rel.tag));
+    }
+    Ok(rel)
+}
+
+fn beside(exe: &Path, suffix: &str) -> PathBuf {
+    let mut s = exe.as_os_str().to_os_string();
+    s.push(suffix);
+    PathBuf::from(s)
+}
+
+/// Download, verify, swap in. On any failure before the swap the running binary is untouched and nothing is left
+/// behind. Then restart (a failure there leaves the new binary in place: the next start runs it).
+pub(crate) fn install(
+    env: &Env,
+    rel: &Release,
+    step: &Step,
+    r: &dyn Restarter,
+) -> Result<(), String> {
+    let (new, prev, sums) = (
+        beside(&env.exe, ".new"),
+        beside(&env.exe, ".prev"),
+        beside(&env.exe, ".sums"),
+    );
+    let clean = || {
+        let _ = std::fs::remove_file(&new);
+        let _ = std::fs::remove_file(&sums);
+    };
+    // Can this process write beside its binary at all? Before anything is downloaded.
+    std::fs::File::create(&new).map_err(|e| {
+        format!(
+            "{}: {e} — the server cannot write next to its own binary",
+            new.display()
+        )
+    })?;
+    let verified = (|| {
+        crate::winstage::download(&rel.bin_url, &new, BIN_MAX)?;
+        crate::winstage::download(&rel.sums_url, &sums, 1 << 20)?;
+        let want = sum_for(
+            &std::fs::read_to_string(&sums).map_err(|e| e.to_string())?,
+            "bootrom-mgmt",
+        )
+        .ok_or("SHA256SUMS has no line for bootrom-mgmt")?;
+        let got = crate::hash::file_hash(&new.to_string_lossy())
+            .ok_or("sha256 of the download failed")?;
+        if got != want {
+            return Err(format!(
+                "sha256 of the download is {got}, the release lists {want}"
+            ));
+        }
+        let mut head = [0u8; 4];
+        std::io::Read::read_exact(
+            &mut std::fs::File::open(&new).map_err(|e| e.to_string())?,
+            &mut head,
+        )
+        .map_err(|e| format!("the download is too short: {e}"))?;
+        if !is_elf(&head) {
+            return Err("the download is not an ELF executable".into());
+        }
+        let perm = std::fs::metadata(&env.exe)
+            .map_err(|e| e.to_string())?
+            .permissions();
+        std::fs::set_permissions(&new, perm).map_err(|e| e.to_string())?;
+        if *step == Step::Downgrade {
+            backup_db(&env.db, &rel.tag)?;
+        }
+        Ok::<(), String>(())
+    })();
+    let _ = std::fs::remove_file(&sums);
+    if let Err(e) = verified {
+        clean();
+        return Err(e);
+    }
+    std::fs::rename(&env.exe, &prev).map_err(|e| {
+        clean();
+        format!("{}: {e}", prev.display())
+    })?;
+    if let Err(e) = std::fs::rename(&new, &env.exe) {
+        let _ = std::fs::rename(&prev, &env.exe);
+        clean();
+        return Err(format!("{}: {e}", env.exe.display()));
+    }
+    r.restart(env)
+        .map_err(|e| format!("installed {}, but the restart failed: {e}", rel.tag))
+}
+
+/// `<db>` (and its WAL files, if any) → `<db>.before-<tag>`: what a downgrade can be undone from by hand.
+fn backup_db(db: &Path, tag: &str) -> Result<(), String> {
+    for ext in ["", "-wal", "-shm"] {
+        let from = beside(db, ext);
+        if from.exists() {
+            let to = beside(db, &format!(".before-{tag}{ext}"));
+            std::fs::copy(&from, &to).map_err(|e| format!("backup of {}: {e}", from.display()))?;
+        }
+    }
+    Ok(())
 }
 
 #[cfg(test)]

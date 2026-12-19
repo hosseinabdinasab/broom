@@ -20,7 +20,6 @@ mod stage;
 pub use prep::prep_script;
 use prep::{boot_storage_done, has_stub};
 pub(crate) use stage::STAGE_PIN; // `bootrom-mgmt pins`
-#[cfg(feature = "external-assets")]
 pub(crate) use stage::download;
 pub use stage::{build_bundle, ensure_stage}; // assets.rs: the release's broom-assets.zip
 

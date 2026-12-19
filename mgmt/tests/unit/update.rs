@@ -209,3 +209,199 @@ fn finished_image_jobs_do_not_count() {
         ("image-job", "d")
     );
 }
+
+// ---------- install ----------
+
+use std::io::{Read, Write};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
+
+/// A tiny HTTP server: path → body (404 for the rest). Answers the base URL and a counter of the requests it got.
+fn serve(routes: Vec<(&'static str, Vec<u8>)>) -> (String, Arc<AtomicUsize>) {
+    let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let base = format!("http://{}", l.local_addr().unwrap());
+    let hits = Arc::new(AtomicUsize::new(0));
+    let h = hits.clone();
+    std::thread::spawn(move || {
+        for s in l.incoming().flatten() {
+            let (h, routes) = (h.clone(), routes.clone());
+            std::thread::spawn(move || {
+                let mut s = s;
+                let mut buf = [0u8; 2048];
+                let n = s.read(&mut buf).unwrap_or(0);
+                let req = String::from_utf8_lossy(&buf[..n]).to_string();
+                let path = req.split_whitespace().nth(1).unwrap_or("/").to_string();
+                h.fetch_add(1, Ordering::SeqCst);
+                let (code, body) = match routes.iter().find(|(p, _)| *p == path) {
+                    Some((_, b)) => ("200 OK", b.clone()),
+                    None => ("404 Not Found", b"no".to_vec()),
+                };
+                let _ = write!(
+                    s,
+                    "HTTP/1.1 {code}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                    body.len()
+                );
+                let _ = s.write_all(&body);
+            });
+        }
+    });
+    (base, hits)
+}
+
+fn sha(b: &[u8]) -> String {
+    use sha2::{Digest, Sha256};
+    crate::auth::hex(&Sha256::digest(b))
+}
+
+struct Rec {
+    calls: Mutex<usize>,
+    fail: Option<&'static str>,
+}
+impl Rec {
+    fn ok() -> Rec {
+        Rec {
+            calls: Mutex::new(0),
+            fail: None,
+        }
+    }
+    fn calls(&self) -> usize {
+        *self.calls.lock().unwrap()
+    }
+}
+impl Restarter for Rec {
+    fn restart(&self, _: &Env) -> Result<(), String> {
+        *self.calls.lock().unwrap() += 1;
+        self.fail.map_or(Ok(()), |e| Err(e.to_string()))
+    }
+}
+
+const OLD: &[u8] = b"\x7fELF-old-binary";
+const NEW: &[u8] = b"\x7fELF-new-binary-longer";
+
+fn sandbox(name: &str) -> (Env, PathBuf) {
+    let d = std::env::temp_dir().join(format!("broom_t_update_{name}"));
+    let _ = std::fs::remove_dir_all(&d);
+    std::fs::create_dir_all(&d).unwrap();
+    let exe = d.join("bootrom-mgmt");
+    std::fs::write(&exe, OLD).unwrap();
+    std::fs::write(d.join("bootrom.db"), b"old-db").unwrap();
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::set_permissions(&exe, std::fs::Permissions::from_mode(0o755)).unwrap();
+    (
+        Env {
+            exe,
+            db: d.join("bootrom.db"),
+            runtime: Runtime::Manual,
+        },
+        d,
+    )
+}
+
+fn release(base: &str, tag: &str) -> Release {
+    Release {
+        tag: tag.into(),
+        bin_url: format!("{base}/bootrom-mgmt"),
+        sums_url: format!("{base}/SHA256SUMS"),
+    }
+}
+
+fn read(p: &Path) -> Vec<u8> {
+    std::fs::read(p).unwrap()
+}
+
+const TAG: &str = "2026-12-20T00-00-00Z";
+
+#[test]
+fn good_release_is_installed() {
+    let (env, d) = sandbox("good");
+    let sums = format!("{}  bootrom-mgmt\n", sha(NEW)).into_bytes();
+    let (base, _) = serve(vec![("/bootrom-mgmt", NEW.to_vec()), ("/SHA256SUMS", sums)]);
+    let r = Rec::ok();
+    install(&env, &release(&base, TAG), &Step::Install, &r).unwrap();
+    assert_eq!(read(&env.exe), NEW);
+    assert_eq!(read(&d.join("bootrom-mgmt.prev")), OLD);
+    assert!(!d.join("bootrom-mgmt.new").exists());
+    use std::os::unix::fs::PermissionsExt;
+    assert_eq!(
+        std::fs::metadata(&env.exe).unwrap().permissions().mode() & 0o111,
+        0o111
+    );
+    assert_eq!(r.calls(), 1);
+    assert!(!d.join(format!("bootrom.db.before-{TAG}")).exists());
+}
+
+#[test]
+fn wrong_hash_is_refused() {
+    let (env, d) = sandbox("hash");
+    let sums = format!("{}  bootrom-mgmt\n", sha(b"something else")).into_bytes();
+    let (base, _) = serve(vec![("/bootrom-mgmt", NEW.to_vec()), ("/SHA256SUMS", sums)]);
+    let r = Rec::ok();
+    let e = install(&env, &release(&base, TAG), &Step::Install, &r).unwrap_err();
+    assert!(e.contains("sha256"), "{e}");
+    assert_eq!(read(&env.exe), OLD);
+    assert!(!d.join("bootrom-mgmt.new").exists());
+    assert_eq!(r.calls(), 0);
+}
+
+#[test]
+fn missing_sums_line_is_refused() {
+    let (env, _) = sandbox("nosum");
+    let sums = format!("{}  other-file\n", sha(NEW)).into_bytes();
+    let (base, _) = serve(vec![("/bootrom-mgmt", NEW.to_vec()), ("/SHA256SUMS", sums)]);
+    let r = Rec::ok();
+    assert!(install(&env, &release(&base, TAG), &Step::Install, &r).is_err());
+    assert_eq!((read(&env.exe), r.calls()), (OLD.to_vec(), 0));
+}
+
+#[test]
+fn not_elf_is_refused() {
+    let (env, _) = sandbox("elf");
+    let html = b"<html>rate limited</html>".to_vec();
+    let sums = format!("{}  bootrom-mgmt\n", sha(&html)).into_bytes();
+    let (base, _) = serve(vec![("/bootrom-mgmt", html), ("/SHA256SUMS", sums)]);
+    let r = Rec::ok();
+    let e = install(&env, &release(&base, TAG), &Step::Install, &r).unwrap_err();
+    assert!(e.contains("ELF"), "{e}");
+    assert_eq!((read(&env.exe), r.calls()), (OLD.to_vec(), 0));
+}
+
+#[test]
+fn read_only_dir_fails_before_download() {
+    let (mut env, d) = sandbox("ro");
+    let (base, hits) = serve(vec![]);
+    // The binary's directory does not exist for writing: a file where the directory should be.
+    env.exe = d.join("bootrom-mgmt").join("nested").join("bootrom-mgmt");
+    let r = Rec::ok();
+    assert!(install(&env, &release(&base, TAG), &Step::Install, &r).is_err());
+    assert_eq!((hits.load(Ordering::SeqCst), r.calls()), (0, 0));
+}
+
+#[test]
+fn downgrade_backs_up_db() {
+    let (env, d) = sandbox("down");
+    let sums = format!("{}  bootrom-mgmt\n", sha(NEW)).into_bytes();
+    let (base, _) = serve(vec![("/bootrom-mgmt", NEW.to_vec()), ("/SHA256SUMS", sums)]);
+    let r = Rec::ok();
+    install(&env, &release(&base, TAG), &Step::Downgrade, &r).unwrap();
+    assert_eq!(read(&d.join(format!("bootrom.db.before-{TAG}"))), b"old-db");
+    assert_eq!(read(&env.exe), NEW);
+}
+
+#[test]
+fn restart_failure_keeps_new_binary_and_says_so() {
+    let (env, d) = sandbox("restart");
+    let sums = format!("{}  bootrom-mgmt\n", sha(NEW)).into_bytes();
+    let (base, _) = serve(vec![("/bootrom-mgmt", NEW.to_vec()), ("/SHA256SUMS", sums)]);
+    let r = Rec {
+        calls: Mutex::new(0),
+        fail: Some("no such unit"),
+    };
+    let e = install(&env, &release(&base, TAG), &Step::Install, &r).unwrap_err();
+    assert!(
+        e.contains("restart failed") && e.contains("no such unit"),
+        "{e}"
+    );
+    assert_eq!(read(&env.exe), NEW);
+    assert_eq!(read(&d.join("bootrom-mgmt.prev")), OLD);
+}
