@@ -1460,8 +1460,7 @@ const updBusyText=a=>a.map(b=>`${b.count} × ${BUSY_LABEL[b.kind]||b.kind}${b.de
 async function loadUpdate(){clearTimeout(updTimer);if(!me.role)await loadMe();
   const el=document.getElementById('upd_info');if(!el||me.role!=='owner')return;
   let s;try{s=await j('/api/update/status');}catch(e){say(el,' ✗ '+e.message);return;}
-  const rt=s.runtime.kind==='service'?`as the service <span class="mono">${esc(s.runtime.unit)}</span>`:'by hand';
-  el.innerHTML=`Running <span class="mono">${esc(s.version)}</span> ${rt} from <span class="mono">${esc(s.exe)}</span>`
+  el.innerHTML=`Running <span class="mono">${esc(s.version)}</span> ${s.runtime.kind==='service'?`as the service <span class="mono">${esc(s.runtime.unit)}</span>`:'by hand'} from <span class="mono">${esc(s.exe)}</span>`
     +(!s.latest?'<br>Latest release: not checked yet.'
       :s.latest.error?`<br>${ic('err')} Latest release: ${esc(s.latest.error)}`
       :`<br>Latest release: <span class="mono">${esc(s.latest.tag)}</span> ${s.latest.newer?`${ic('warn')} newer`:`${ic('ok')} you have it`}`);
