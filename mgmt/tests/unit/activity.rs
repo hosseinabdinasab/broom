@@ -23,7 +23,10 @@ fn touch_then_list_shows_entry() {
 fn entry_expires_after_ttl() {
     touch("deploy", "10.9.0.2", "win11");
     let now = Instant::now();
-    assert_eq!(kinds("10.9.0.2", now + TTL - Duration::from_secs(1)).len(), 1);
+    assert_eq!(
+        kinds("10.9.0.2", now + TTL - Duration::from_secs(1)).len(),
+        1
+    );
     assert!(kinds("10.9.0.2", now + TTL + Duration::from_secs(1)).is_empty());
 }
 
@@ -40,7 +43,10 @@ fn held_entry_never_expires_while_guard_lives() {
     let now = Instant::now();
     assert_eq!(kinds("10.9.0.4", now + TTL * 10).len(), 1);
     drop(g);
-    assert_eq!(kinds("10.9.0.4", now + TTL - Duration::from_secs(1)).len(), 1);
+    assert_eq!(
+        kinds("10.9.0.4", now + TTL - Duration::from_secs(1)).len(),
+        1
+    );
     assert!(kinds("10.9.0.4", now + TTL * 10).is_empty());
 }
 

@@ -143,6 +143,129 @@ pub(crate) fn api_url(t: &Target) -> String {
     }
 }
 
+// ---------- what is running on the server ----------
+
+/// One kind of thing a restart would cut off.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub(crate) struct Busy {
+    pub kind: String,
+    /// Who / what, for the page ("10.0.0.5, 10.0.0.6" · "win11").
+    pub detail: String,
+    pub count: usize,
+}
+
+/// The raw values `activity` reads from the modules; the tests fill it by hand.
+pub(crate) struct Sources {
+    /// The client IP of each logged-in iSCSI session.
+    pub iscsi: Vec<String>,
+    /// Uploads (Capture, web upload) and Deploys a client is in the middle of (activity.rs).
+    pub transfers: Vec<crate::activity::Entry>,
+    /// (name, status) of the image jobs; a running one starts with "⏳".
+    pub jobs: Vec<(String, String)>,
+    pub add_hardware: Option<String>,
+    pub maintenance_vm: Option<String>,
+    pub diagnostics: usize,
+    pub packages: bool,
+}
+
+fn join_unique(items: impl IntoIterator<Item = String>) -> String {
+    let mut seen = std::collections::BTreeSet::new();
+    items
+        .into_iter()
+        .filter(|s| seen.insert(s.clone()))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+/// Everything in `s` that is going on, in a fixed order; empty = the server is idle.
+pub(crate) fn collect(s: Sources) -> Vec<Busy> {
+    let mut v = Vec::new();
+    let mut add = |kind: &str, detail: String, count: usize| {
+        if count > 0 {
+            v.push(Busy {
+                kind: kind.into(),
+                detail,
+                count,
+            });
+        }
+    };
+    add(
+        "iscsi",
+        join_unique(
+            s.iscsi
+                .iter()
+                .cloned()
+                .collect::<std::collections::BTreeSet<_>>(),
+        ),
+        s.iscsi.len(),
+    );
+    for kind in ["upload", "deploy"] {
+        let of: Vec<_> = s.transfers.iter().filter(|e| e.kind == kind).collect();
+        add(
+            kind,
+            join_unique(of.iter().map(|e| format!("{} ({})", e.ip, e.detail))),
+            of.len(),
+        );
+    }
+    let running = |name: &str, st: &str| st.starts_with('⏳') && !name.is_empty();
+    let bench: Vec<_> = s
+        .jobs
+        .iter()
+        .filter(|(n, st)| n == crate::bench::JOB && running(n, st))
+        .collect();
+    let jobs: Vec<_> = s
+        .jobs
+        .iter()
+        .filter(|(n, st)| n != crate::bench::JOB && running(n, st))
+        .collect();
+    add(
+        "image-job",
+        join_unique(jobs.iter().map(|(n, _)| n.clone())),
+        jobs.len(),
+    );
+    add("benchmark", String::new(), bench.len());
+    add(
+        "add-hardware",
+        s.add_hardware.clone().unwrap_or_default(),
+        s.add_hardware.is_some() as usize,
+    );
+    add(
+        "maintenance-vm",
+        s.maintenance_vm.clone().unwrap_or_default(),
+        s.maintenance_vm.is_some() as usize,
+    );
+    add("diagnostics", String::new(), s.diagnostics);
+    add("packages", String::new(), s.packages as usize);
+    v
+}
+
+/// What is running on this server right now.
+pub(crate) fn activity(st: &crate::SharedState) -> Vec<Busy> {
+    collect(Sources {
+        // The daemon is its own process: its answer lists the client IPs holding a logged-in session (None = no daemon).
+        iscsi: crate::iscsi::stats()
+            .map(|r| {
+                r.peers
+                    .into_iter()
+                    .filter(|p| p.connected)
+                    .map(|p| p.ip)
+                    .collect()
+            })
+            .unwrap_or_default(),
+        transfers: crate::activity::list(),
+        jobs: st
+            .jobs
+            .lock()
+            .iter()
+            .map(|(n, s)| (n.clone(), s.clone()))
+            .collect(),
+        add_hardware: crate::onboard::running(st),
+        maintenance_vm: crate::vmmaint::running(st),
+        diagnostics: crate::diag::active_count(),
+        packages: crate::pkgmgr::running(),
+    })
+}
+
 #[cfg(test)]
 #[path = "../tests/unit/update.rs"]
 mod tests;

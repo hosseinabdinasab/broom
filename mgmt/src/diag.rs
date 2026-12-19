@@ -232,6 +232,15 @@ pub(crate) fn forget_machine(id: i64) {
 }
 
 /// The run machine `id` is in, if any.
+/// Runs waiting for their PC or running.
+pub(crate) fn active_count() -> usize {
+    let now = crate::now_secs();
+    with(|runs| {
+        tidy(runs, now);
+        runs.iter().filter(|r| r.active()).count()
+    })
+}
+
 pub(crate) fn active_for(id: i64) -> Option<Run> {
     let now = crate::now_secs();
     with(|runs| {

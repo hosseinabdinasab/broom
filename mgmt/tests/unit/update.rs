@@ -48,7 +48,10 @@ fn sums_line() {
         h.to_uppercase()
     );
     assert_eq!(sum_for(&t, "bootrom-mgmt"), Some(h.clone()));
-    assert_eq!(sum_for(&format!("{h} *bootrom-mgmt"), "bootrom-mgmt"), Some(h));
+    assert_eq!(
+        sum_for(&format!("{h} *bootrom-mgmt"), "bootrom-mgmt"),
+        Some(h)
+    );
     assert_eq!(sum_for("cd  other\n", "bootrom-mgmt"), None);
     assert_eq!(sum_for("zz  bootrom-mgmt\n", "bootrom-mgmt"), None);
     assert_eq!(sum_for("", "bootrom-mgmt"), None);
@@ -92,7 +95,10 @@ fn runtime_detection() {
     assert_eq!(detect_runtime(cg, false, Some(es), exe), Runtime::Manual);
     assert_eq!(detect_runtime(cg, true, None, exe), Runtime::Manual);
     let session = "0::/user.slice/user-1000.slice/session-3.scope\n";
-    assert_eq!(detect_runtime(session, true, Some(es), exe), Runtime::Manual);
+    assert_eq!(
+        detect_runtime(session, true, Some(es), exe),
+        Runtime::Manual
+    );
     // a cgroup of the older hierarchy format
     let v1 = "1:name=systemd:/system.slice/broom.service\n";
     assert_eq!(
@@ -116,5 +122,90 @@ fn api_urls() {
     assert!(
         api_url(&Target::Tag("2026-12-13T00-51-49Z".into()))
             .ends_with("/releases/tags/2026-12-13T00-51-49Z")
+    );
+}
+
+fn idle() -> Sources {
+    Sources {
+        iscsi: vec![],
+        transfers: vec![],
+        jobs: vec![],
+        add_hardware: None,
+        maintenance_vm: None,
+        diagnostics: 0,
+        packages: false,
+    }
+}
+
+#[test]
+fn idle_is_empty() {
+    assert!(collect(idle()).is_empty());
+}
+
+#[test]
+fn iscsi_groups_ips() {
+    let s = Sources {
+        iscsi: vec!["10.0.0.5".into(), "10.0.0.6".into(), "10.0.0.5".into()],
+        ..idle()
+    };
+    let b = collect(s);
+    assert_eq!(b.len(), 1);
+    assert_eq!(b[0].kind, "iscsi");
+    assert_eq!(b[0].count, 3);
+    assert_eq!(b[0].detail, "10.0.0.5, 10.0.0.6");
+}
+
+#[test]
+fn each_source_has_its_kind() {
+    let e = |kind, ip: &str| crate::activity::Entry {
+        kind,
+        ip: ip.into(),
+        detail: "win11".into(),
+    };
+    let s = Sources {
+        iscsi: vec!["10.0.0.5".into()],
+        transfers: vec![e("deploy", "10.0.0.8"), e("upload", "10.0.0.7")],
+        jobs: vec![
+            ("win11".into(), "⏳ publishing".into()),
+            ("bench:server".into(), "⏳ measuring".into()),
+        ],
+        add_hardware: Some("win11".into()),
+        maintenance_vm: Some("win11".into()),
+        diagnostics: 2,
+        packages: true,
+    };
+    let kinds: Vec<_> = collect(s).into_iter().map(|b| b.kind).collect();
+    assert_eq!(
+        kinds,
+        [
+            "iscsi",
+            "upload",
+            "deploy",
+            "image-job",
+            "benchmark",
+            "add-hardware",
+            "maintenance-vm",
+            "diagnostics",
+            "packages"
+        ]
+    );
+}
+
+#[test]
+fn finished_image_jobs_do_not_count() {
+    let s = Sources {
+        jobs: vec![
+            ("a".into(), "✅ done".into()),
+            ("b".into(), "❌ failed: x".into()),
+            ("c".into(), String::new()),
+            ("d".into(), "⏳ publishing".into()),
+        ],
+        ..idle()
+    };
+    let b = collect(s);
+    assert_eq!(b.len(), 1);
+    assert_eq!(
+        (b[0].kind.as_str(), b[0].detail.as_str()),
+        ("image-job", "d")
     );
 }
