@@ -77,7 +77,8 @@ async function loadPackages(){
   if(!r.kvm)h+='<div class="text-danger">'+esc(_t('dev_kvm_is_missing_a_vm_needs_kvm_turn_o','/dev/kvm is missing: a VM needs KVM (turn on virtualisation in the firmware, or nested virtualisation when this server is itself a VM)'))+'.</div>';
   st.innerHTML=h;
   const lg=document.getElementById('pk_log'),jb=r.job;
-  lg.hidden=!jb;
+  // Once installed the rows above say so; the output is only kept while it runs, or when it failed.
+  lg.hidden=!jb||jb.state==='done';
   if(jb){lg.textContent=(jb.log||[]).join('\n')+(jb.state==='failed'?'\n✗ '+jb.msg:jb.state==='done'?'\n✓ '+jb.msg:'');lg.scrollTop=lg.scrollHeight;}
   pkProgress(run,run&&jb?(jb.log||[]).slice(-1)[0]:'');
   clearTimeout(pkTimer);
