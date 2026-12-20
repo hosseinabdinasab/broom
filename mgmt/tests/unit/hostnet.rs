@@ -99,3 +99,156 @@ fn netmask_of_prefix() {
     assert_eq!(netmask(23), ip("255.255.254.0"));
     assert_eq!(netmask(32), ip("255.255.255.255"));
 }
+
+// ---------- Task 2: the host, detection, distro ----------
+
+use std::cell::RefCell;
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+
+#[derive(Default)]
+struct Fake {
+    files: RefCell<BTreeMap<PathBuf, String>>,
+    progs: Vec<&'static str>,
+    /// "prog arg arg" → what running it gives. Not listed → Ok("").
+    out: BTreeMap<String, Result<String, String>>,
+    ran: RefCell<Vec<String>>,
+}
+
+impl Fake {
+    fn file(self, p: &str, t: &str) -> Self {
+        self.files.borrow_mut().insert(p.into(), t.into());
+        self
+    }
+    fn cmd(mut self, c: &str, r: Result<&str, &str>) -> Self {
+        self.out
+            .insert(c.into(), r.map(str::to_string).map_err(str::to_string));
+        self
+    }
+    fn iface(self, name: &str) -> Self {
+        self.file(&format!("/sys/class/net/{name}/uevent"), "INTERFACE=x\n")
+    }
+    fn snapshot(&self) -> BTreeMap<PathBuf, String> {
+        self.files.borrow().clone()
+    }
+}
+
+impl Sys for Fake {
+    fn has(&self, prog: &str) -> bool {
+        self.progs.contains(&prog)
+    }
+    fn run(&self, prog: &str, args: &[&str]) -> Result<String, String> {
+        let c = format!("{prog} {}", args.join(" "));
+        self.ran.borrow_mut().push(c.clone());
+        self.out.get(&c).cloned().unwrap_or_else(|| Ok(String::new()))
+    }
+    fn read(&self, p: &Path) -> Option<String> {
+        self.files.borrow().get(p).cloned()
+    }
+    fn list(&self, dir: &Path) -> Vec<PathBuf> {
+        self.files
+            .borrow()
+            .keys()
+            .filter(|f| f.parent() == Some(dir))
+            .cloned()
+            .collect()
+    }
+    fn write(&self, p: &Path, text: &str, _mode: u32) -> Result<(), String> {
+        self.files.borrow_mut().insert(p.into(), text.into());
+        Ok(())
+    }
+    fn rename(&self, from: &Path, to: &Path) -> Result<(), String> {
+        let t = self.files.borrow_mut().remove(from).ok_or("no such file")?;
+        self.files.borrow_mut().insert(to.into(), t);
+        Ok(())
+    }
+    fn copy(&self, from: &Path, to: &Path) -> Result<(), String> {
+        let t = self.read(from).ok_or("no such file")?;
+        self.write(to, &t, 0o600)
+    }
+    fn remove(&self, p: &Path) {
+        self.files.borrow_mut().retain(|f, _| !f.starts_with(p));
+    }
+    fn exists(&self, p: &Path) -> bool {
+        self.files.borrow().keys().any(|f| f.starts_with(p))
+    }
+}
+
+fn nm(state: &str) -> Fake {
+    Fake::default()
+        .iface("ens18")
+        .cmd("nmcli -t -f RUNNING general", Ok("running\n"))
+        .cmd("nmcli -t -f DEVICE,STATE device", Ok(&format!("ens18:{state}\n")))
+}
+
+#[test]
+fn detects_in_order() {
+    let mut f = nm("connected").file("/etc/netplan/50-cloud-init.yaml", "network: {}\n");
+    f.progs = vec!["netplan", "nmcli"];
+    assert_eq!(detect(&f, "ens18"), Ok(Backend::Netplan));
+
+    let mut f = nm("connected");
+    f.progs = vec!["nmcli"];
+    assert_eq!(detect(&f, "ens18"), Ok(Backend::NetworkManager));
+
+    let mut f = nm("unmanaged").file("/etc/systemd/network/20-wired.network", "[Match]\nName=en*\n");
+    f.progs = vec!["nmcli"];
+    let f = f.cmd("systemctl is-active systemd-networkd", Ok("active\n"));
+    assert_eq!(detect(&f, "ens18"), Ok(Backend::Networkd));
+
+    let mut f = Fake::default()
+        .iface("ens18")
+        .file("/etc/network/interfaces", "iface ens18 inet dhcp\n")
+        .cmd("systemctl is-active systemd-networkd", Err("inactive"));
+    f.progs = vec!["ifup"];
+    assert_eq!(detect(&f, "ens18"), Ok(Backend::Ifupdown));
+
+    let f = Fake::default()
+        .iface("ens18")
+        .cmd("systemctl is-active systemd-networkd", Err("inactive"));
+    let e = detect(&f, "ens18").unwrap_err();
+    assert!(e.contains("no supported network manager"), "{e}");
+}
+
+#[test]
+fn refuses_odd_interfaces() {
+    let f = Fake::default().file("/sys/class/net/bond0/bonding/mode", "x");
+    let e = iface_kind_ok(&f, "ens9").unwrap_err();
+    assert!(e.contains("does not exist"), "{e}");
+    let e = iface_kind_ok(&f, "bond0").unwrap_err();
+    assert!(e.contains("bond"), "{e}");
+    let f = Fake::default().file("/sys/class/net/v1/uevent", "DEVTYPE=vlan\n");
+    assert!(iface_kind_ok(&f, "v1").unwrap_err().contains("VLAN"));
+    let f = Fake::default().iface("ens18");
+    assert_eq!(iface_kind_ok(&f, "ens18"), Ok(()));
+}
+
+/// Review Focus 3: a netplan file that also configures another interface is never moved away.
+#[test]
+fn netplan_shared_file_refused() {
+    let shared = "network:\n  version: 2\n  ethernets:\n    ens18:\n      dhcp4: true\n    ens19:\n      dhcp4: true\n";
+    let f = Fake::default().file("/etc/netplan/01.yaml", shared);
+    let e = netplan_conflicts(&f, "ens18").unwrap_err();
+    assert!(e.contains("01.yaml"), "{e}");
+
+    let own = "network:\n  version: 2\n  ethernets:\n    ens18:\n      dhcp4: true\n      nameservers:\n        addresses: [1.1.1.1]\n";
+    let f = Fake::default()
+        .file("/etc/netplan/50-cloud-init.yaml", own)
+        .file("/etc/netplan/90-broom.yaml", own)
+        .file("/etc/netplan/02-other.yaml", "network:\n  ethernets:\n    eth9:\n      dhcp4: true\n");
+    assert_eq!(
+        netplan_conflicts(&f, "ens18"),
+        Ok(vec![PathBuf::from("/etc/netplan/50-cloud-init.yaml")])
+    );
+}
+
+#[test]
+fn reads_distro() {
+    let os = "PRETTY_NAME=\"Ubuntu 24.04.1 LTS\"\nID=ubuntu\nVERSION_ID=\"24.04\"\nID_LIKE=debian\n";
+    let d = distro(&Fake::default().file("/etc/os-release", os));
+    assert_eq!(d.name, "Ubuntu 24.04.1 LTS");
+    assert_eq!(d.id, "ubuntu");
+    assert_eq!(d.version, "24.04");
+    assert_eq!(d.like, "debian");
+    assert_eq!(distro(&Fake::default()), Distro::default());
+}
