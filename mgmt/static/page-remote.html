@@ -1,54 +1,54 @@
 <section id="page-remote">
-  <div class="d-flex flex-wrap align-items-baseline gap-3 mb-3"><h1 class="h4 mb-0">Remote</h1>
-    <span class="flex-grow-1"></span><a class="btn btn-sm btn-outline-secondary" href="https://broom.hainth.edu.vn/docs/machines.html#remote" target="_blank" rel="noopener">Docs</a> <button class="btn btn-sm btn-outline-secondary" data-click="loadRemote" title="Refresh" aria-label="Refresh"><svg class="ic" aria-hidden="true"><use href="/icons.svg#refresh"/></svg></button></div>
+  <div class="d-flex flex-wrap align-items-baseline gap-3 mb-3"><h1 class="h4 mb-0" data-i18n="remote">Remote</h1>
+    <span class="flex-grow-1"></span><a class="btn btn-sm btn-outline-secondary" href="https://broom.hainth.edu.vn/docs/machines.html#remote" target="_blank" rel="noopener" data-i18n="docs">Docs</a> <button class="btn btn-sm btn-outline-secondary" data-click="loadRemote" title="Refresh" data-i18n-title="refresh" aria-label="Refresh" data-i18n-aria-label="refresh"><svg class="ic" aria-hidden="true"><use href="/icons.svg#refresh"/></svg></button></div>
 
   <!-- Wall: a thumbnail of every machine running the agent; click one to control it. -->
   <div id="rm_wall_box" class="card card-body mb-3">
     <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
-      <h2 class="h6 text-uppercase text-body-secondary mb-0 me-auto">All screens <span id="rm_wall_n" class="text-body-secondary"></span></h2>
-      <label class="visually-hidden" for="rm_go">Hostname</label>
+      <h2 class="h6 text-uppercase text-body-secondary mb-0 me-auto"><span data-i18n="all_screens">All screens</span> <span id="rm_wall_n" class="text-body-secondary"></span></h2>
+      <label class="visually-hidden" for="rm_go" data-i18n="hostname">Hostname</label>
       <input class="form-control form-control-sm w-auto" id="rm_go" list="rm_hosts" placeholder="hostname" size="14" autocomplete="off">
-      <button class="btn btn-sm btn-primary" data-click="rmGo">Open</button>
+      <button class="btn btn-sm btn-primary" data-click="rmGo" data-i18n="open">Open</button>
     </div>
     <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
-      <label class="small text-body-secondary" for="rm_wgrp">Group</label>
-      <select class="form-select form-select-sm w-auto" id="rm_wgrp" data-change="rmWallFilter"><option value="">All</option></select>
-      <label class="small text-body-secondary ms-2" for="rm_wsize">Screens per page</label>
+      <label class="small text-body-secondary" for="rm_wgrp" data-i18n="group">Group</label>
+      <select class="form-select form-select-sm w-auto" id="rm_wgrp" data-change="rmWallFilter"><option value="" data-i18n="all_2">All</option></select>
+      <label class="small text-body-secondary ms-2" for="rm_wsize" data-i18n="screens_per_page">Screens per page</label>
       <select class="form-select form-select-sm w-auto" id="rm_wsize" data-change="rmWallSize">
-        <option>6</option><option selected>12</option><option>24</option><option>48</option><option value="custom">Custom…</option>
+        <option>6</option><option selected>12</option><option>24</option><option>48</option><option value="custom" data-i18n="custom">Custom…</option>
       </select>
-      <input class="form-control form-control-sm d-none" id="rm_wsize_n" type="number" min="1" max="200" style="width:80px" data-change="rmWallSize" aria-label="Screens per page">
+      <input class="form-control form-control-sm d-none" id="rm_wsize_n" type="number" min="1" max="200" style="width:80px" data-change="rmWallSize" aria-label="Screens per page" data-i18n-aria-label="screens_per_page">
       <span class="flex-grow-1"></span>
-      <button class="btn btn-sm btn-outline-secondary" data-click="rmWallPrev" aria-label="Previous page"><svg class="ic" aria-hidden="true"><use href="/icons.svg#prev"/></svg></button>
+      <button class="btn btn-sm btn-outline-secondary" data-click="rmWallPrev" aria-label="Previous page" data-i18n-aria-label="previous_page"><svg class="ic" aria-hidden="true"><use href="/icons.svg#prev"/></svg></button>
       <span id="rm_wpage" class="mono small"></span>
-      <button class="btn btn-sm btn-outline-secondary" data-click="rmWallNext" aria-label="Next page"><svg class="ic" aria-hidden="true"><use href="/icons.svg#next"/></svg></button>
+      <button class="btn btn-sm btn-outline-secondary" data-click="rmWallNext" aria-label="Next page" data-i18n-aria-label="next_page"><svg class="ic" aria-hidden="true"><use href="/icons.svg#next"/></svg></button>
     </div>
     <div id="rm_wall" class="d-flex flex-wrap gap-3"></div>
-    <div id="rm_wall_empty" class="mono small text-body-secondary d-none">no machine is running the remote agent yet</div>
+    <div id="rm_wall_empty" class="mono small text-body-secondary d-none" data-i18n="no_machine_is_running_the_remote_agent_y">no machine is running the remote agent yet</div>
   </div>
 
   <div id="rm_one" class="d-none">
   <div class="card card-body mb-3">
     <div class="d-flex flex-wrap gap-2 align-items-center">
-      <button class="btn btn-sm btn-outline-secondary" data-click="rmBack" title="Back to all screens">&larr; All</button>
-      <label class="visually-hidden" for="rm_host">Hostname</label>
+      <button class="btn btn-sm btn-outline-secondary" data-click="rmBack" title="Back to all screens" data-i18n-title="back_to_all_screens" data-i18n="larr_all">&larr; All</button>
+      <label class="visually-hidden" for="rm_host" data-i18n="hostname">Hostname</label>
       <input class="form-control form-control-sm w-auto" id="rm_host" list="rm_hosts" placeholder="hostname" size="16" autocomplete="off">
       <datalist id="rm_hosts"></datalist>
-      <button class="btn btn-sm btn-primary" data-click="rmConnect">Connect</button>
-      <button class="btn btn-sm btn-outline-secondary" data-click="rmClose">Disconnect</button>
-      <label class="visually-hidden" for="rm_q">Quality</label>
-      <select class="form-select form-select-sm w-auto" id="rm_q" data-change="rmQuality" title="JPEG quality: lower = faster on a busy network">
-        <option value="35">Low</option><option value="60" selected>Medium</option><option value="85">High</option>
+      <button class="btn btn-sm btn-primary" data-click="rmConnect" data-i18n="connect">Connect</button>
+      <button class="btn btn-sm btn-outline-secondary" data-click="rmClose" data-i18n="disconnect">Disconnect</button>
+      <label class="visually-hidden" for="rm_q" data-i18n="quality">Quality</label>
+      <select class="form-select form-select-sm w-auto" id="rm_q" data-change="rmQuality" title="JPEG quality: lower = faster on a busy network" data-i18n-title="jpeg_quality_lower_faster_on_a_busy_netw">
+        <option value="35" data-i18n="low">Low</option><option value="60" selected data-i18n="medium">Medium</option><option value="85" data-i18n="high">High</option>
       </select>
-      <button class="btn btn-sm btn-outline-secondary" data-click="rmFull" title="Full screen: also passes Win / Alt+Tab from your keyboard (Chrome, Edge)">Full screen</button>
+      <button class="btn btn-sm btn-outline-secondary" data-click="rmFull" title="Full screen: also passes Win / Alt+Tab from your keyboard (Chrome, Edge)" data-i18n-title="full_screen_also_passes_win_alt_tab_from" data-i18n="full_screen">Full screen</button>
       <span class="vr"></span>
-      <button class="btn btn-sm btn-outline-secondary" data-click="rmSas" title="Send Ctrl+Alt+Del to the machine">Ctrl+Alt+Del</button>
-      <button class="btn btn-sm btn-outline-secondary" data-click="rmWin" title="Send the Windows key">&#8862; Win</button>
-      <button class="btn btn-sm btn-outline-secondary" data-click="rmAltTab" title="Send Alt+Tab">Alt+Tab</button>
-      <button class="btn btn-sm btn-outline-secondary" data-click="rmPaste" title="Put your clipboard on the machine and paste it (Ctrl+V)">Paste</button>
+      <button class="btn btn-sm btn-outline-secondary" data-click="rmSas" title="Send Ctrl+Alt+Del to the machine" data-i18n-title="send_ctrl_alt_del_to_the_machine" data-i18n="ctrl_alt_del">Ctrl+Alt+Del</button>
+      <button class="btn btn-sm btn-outline-secondary" data-click="rmWin" title="Send the Windows key" data-i18n-title="send_the_windows_key" data-i18n="8862_win">&#8862; Win</button>
+      <button class="btn btn-sm btn-outline-secondary" data-click="rmAltTab" title="Send Alt+Tab" data-i18n-title="send_alt_tab" data-i18n="alt_tab">Alt+Tab</button>
+      <button class="btn btn-sm btn-outline-secondary" data-click="rmPaste" title="Put your clipboard on the machine and paste it (Ctrl+V)" data-i18n-title="put_your_clipboard_on_the_machine_and_pa" data-i18n="paste">Paste</button>
       <span id="rm_msg" class="msg"></span>
     </div>
   </div>
-  <div id="rm_wrap" class="text-center"><canvas id="rm_canvas" tabindex="0" class="mw-100 border d-none" aria-label="Remote screen"></canvas></div>
+  <div id="rm_wrap" class="text-center"><canvas id="rm_canvas" tabindex="0" class="mw-100 border d-none" aria-label="Remote screen" data-i18n-aria-label="remote_screen"></canvas></div>
   </div>
 </section>

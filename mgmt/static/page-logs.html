@@ -1,15 +1,15 @@
 <section id="page-logs">
-  <div class="d-flex flex-wrap align-items-baseline gap-3 mb-3"><h1 class="h4 mb-0 me-auto">Logs</h1>
-    <a class="btn btn-sm btn-outline-secondary" href="https://broom.hainth.edu.vn/docs/server.html#tools" target="_blank" rel="noopener">Docs</a></div>
+  <div class="d-flex flex-wrap align-items-baseline gap-3 mb-3"><h1 class="h4 mb-0 me-auto" data-i18n="logs">Logs</h1>
+    <a class="btn btn-sm btn-outline-secondary" href="https://broom.hainth.edu.vn/docs/server.html#tools" target="_blank" rel="noopener" data-i18n="docs">Docs</a></div>
   <div class="card card-body mb-3">
     <div class="d-flex flex-wrap gap-2 align-items-center mb-2">
-      <label class="visually-hidden" for="lg_level">Level</label>
+      <label class="visually-hidden" for="lg_level" data-i18n="level">Level</label>
       <select class="form-select form-select-sm w-auto" id="lg_level" data-change="logsReload">
-        <option value="">All</option><option value="warn">Warnings + errors</option><option value="error">Errors</option>
+        <option value="" data-i18n="all_2">All</option><option value="warn" data-i18n="warnings_errors">Warnings + errors</option><option value="error" data-i18n="errors">Errors</option>
       </select>
-      <label class="visually-hidden" for="lg_q">Search</label>
-      <input class="form-control form-control-sm w-auto" id="lg_q" placeholder="search (MAC, hostname…)" size="24" data-input="logsSearch">
-      <div class="form-check ms-2"><input class="form-check-input" id="lg_follow" type="checkbox" checked data-change="logsFollow"><label class="form-check-label small" for="lg_follow">Follow</label></div>
+      <label class="visually-hidden" for="lg_q" data-i18n="search">Search</label>
+      <input class="form-control form-control-sm w-auto" id="lg_q" placeholder="search (MAC, hostname…)" data-i18n-placeholder="search_mac_hostname" size="24" data-input="logsSearch">
+      <div class="form-check ms-2"><input class="form-check-input" id="lg_follow" type="checkbox" checked data-change="logsFollow"><label class="form-check-label small" for="lg_follow" data-i18n="follow">Follow</label></div>
       <span class="flex-grow-1"></span>
       <span id="lg_n" class="mono small text-body-secondary"></span>
     </div>

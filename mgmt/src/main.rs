@@ -195,6 +195,7 @@ async fn asset(uri: axum::http::Uri) -> impl axum::response::IntoResponse {
     let ctype = match name.rsplit('.').next() {
         Some("js") => "text/javascript; charset=utf-8",
         Some("css") => "text/css; charset=utf-8",
+        Some("json") => "application/json",
         _ => "image/svg+xml",
     };
     (
@@ -207,6 +208,22 @@ async fn asset(uri: axum::http::Uri) -> impl axum::response::IntoResponse {
 }
 async fn login_page() -> Html<&'static str> {
     Html(assets::text("static/login.html"))
+}
+
+async fn i18n(axum::extract::Path(file): axum::extract::Path<String>) -> axum::response::Response {
+    use axum::response::IntoResponse;
+    if file == "index.json" {
+        return axum::Json(assets::languages()).into_response();
+    }
+    let name = format!("static/i18n/{file}");
+    if !assets::has(&name) {
+        return axum::http::StatusCode::NOT_FOUND.into_response();
+    }
+    (
+        [(axum::http::header::CONTENT_TYPE, "application/json")],
+        assets::text(&name),
+    )
+        .into_response()
 }
 
 async fn net_confirm() -> Html<&'static str> {
@@ -613,6 +630,8 @@ async fn main() {
 
     let app = Router::new()
         .route("/login", get(login_page)) // standalone sign-in page (auth.rs); public
+        .route("/i18n.js", get(asset)) // the UI's translations (static/i18n/); public: the sign-in page
+        .route("/i18n/{file}", get(i18n)) // index.json = the languages; else one translation
         .route("/login.js", get(asset))
         .route("/net-confirm", get(net_confirm)) // an address change, confirmed from the new address; public
         .route("/net-confirm.js", get(asset))

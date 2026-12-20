@@ -1,51 +1,51 @@
 <section id="page-diagnostics">
-  <div class="d-flex flex-wrap align-items-center gap-2 mb-4"><h1 class="h4 mb-0 me-auto">Diagnostics</h1>
-    <a class="btn btn-sm btn-outline-secondary" href="https://broom.hainth.edu.vn/docs/machines.html#diagnostics" target="_blank" rel="noopener">Docs</a>
-    <button class="btn btn-sm btn-outline-secondary" data-click="loadDiag" title="Refresh" aria-label="Refresh"><svg class="ic" aria-hidden="true"><use href="/icons.svg#refresh"/></svg></button></div>
+  <div class="d-flex flex-wrap align-items-center gap-2 mb-4"><h1 class="h4 mb-0 me-auto" data-i18n="diagnostics">Diagnostics</h1>
+    <a class="btn btn-sm btn-outline-secondary" href="https://broom.hainth.edu.vn/docs/machines.html#diagnostics" target="_blank" rel="noopener" data-i18n="docs">Docs</a>
+    <button class="btn btn-sm btn-outline-secondary" data-click="loadDiag" title="Refresh" data-i18n-title="refresh" aria-label="Refresh" data-i18n-aria-label="refresh"><svg class="ic" aria-hidden="true"><use href="/icons.svg#refresh"/></svg></button></div>
   <div class="row g-3 mb-3">
   <div class="col-12" data-owner><div class="card card-body h-100">
-    <h2 class="h6 text-uppercase text-body-secondary mb-3">Test settings</h2>
+    <h2 class="h6 text-uppercase text-body-secondary mb-3" data-i18n="test_settings">Test settings</h2>
     <div class="d-flex flex-wrap gap-3 align-items-end">
-      <div><label class="form-label small mb-1" for="dg_min">Load tests for</label><select class="form-select form-select-sm" id="dg_min"></select></div>
-      <fieldset><legend class="form-label small mb-1">Tests</legend><div id="dg_tests" class="d-flex gap-3"></div></fieldset>
-      <div><label class="form-label small mb-1" for="dg_after">When done</label><select class="form-select form-select-sm" id="dg_after"><option value="restart">restart into its normal boot</option><option value="off">turn the PC off</option></select></div>
+      <div><label class="form-label small mb-1" for="dg_min" data-i18n="load_tests_for">Load tests for</label><select class="form-select form-select-sm" id="dg_min"></select></div>
+      <fieldset><legend class="form-label small mb-1" data-i18n="tests">Tests</legend><div id="dg_tests" class="d-flex gap-3"></div></fieldset>
+      <div><label class="form-label small mb-1" for="dg_after" data-i18n="when_done">When done</label><select class="form-select form-select-sm" id="dg_after"><option value="restart" data-i18n="restart_into_its_normal_boot">restart into its normal boot</option><option value="off" data-i18n="turn_the_pc_off">turn the PC off</option></select></div>
     </div>
   </div></div>
   <div class="col-lg-4" data-owner><div class="card card-body h-100">
-    <h2 class="h6 text-uppercase text-body-secondary mb-3">One PC</h2>
+    <h2 class="h6 text-uppercase text-body-secondary mb-3" data-i18n="one_pc">One PC</h2>
     <div class="d-flex flex-wrap gap-3 align-items-end">
-      <div><label class="form-label small mb-1" for="dg_pc">PC</label><select class="form-select form-select-sm" id="dg_pc"></select></div>
-      <button class="btn btn-primary btn-sm" data-click="dgStart">Start</button>
+      <div><label class="form-label small mb-1" for="dg_pc" data-i18n="pc">PC</label><select class="form-select form-select-sm" id="dg_pc"></select></div>
+      <button class="btn btn-primary btn-sm" data-click="dgStart" data-i18n="start">Start</button>
       <span id="dg_msg" class="msg"></span>
     </div>
   </div></div>
   <div class="col-lg-8" data-owner><div class="card card-body h-100">
-    <h2 class="h6 text-uppercase text-body-secondary mb-3">Several PCs</h2>
+    <h2 class="h6 text-uppercase text-body-secondary mb-3" data-i18n="several_pcs">Several PCs</h2>
     <div id="dg_pick" class="mb-2"></div>
     <div id="dg_pick_sum" class="small mb-2"></div>
     <div id="dg_power" class="alert alert-warning py-2 small mb-2" role="alert" hidden></div>
     <div class="d-flex flex-wrap gap-3 align-items-center">
-      <button class="btn btn-primary btn-sm" id="dg_batch_btn" data-click="dgBatch" disabled>Wake and test them</button>
-      <button class="btn btn-sm btn-outline-secondary" data-click="dgPickNone">Untick all</button>
-      <span class="small text-body-secondary">wake-up wait: <span id="dg_wait"></span> min</span>
+      <button class="btn btn-primary btn-sm" id="dg_batch_btn" data-click="dgBatch" disabled data-i18n="wake_and_test_them">Wake and test them</button>
+      <button class="btn btn-sm btn-outline-secondary" data-click="dgPickNone" data-i18n="untick_all">Untick all</button>
+      <span class="small text-body-secondary"><span data-i18n="wake_up_wait">wake-up wait:</span> <span id="dg_wait"></span> <span data-i18n="min">min</span></span>
       <span id="dg_bmsg" class="msg"></span>
     </div>
   </div></div>
   </div>
   <div class="card card-body mb-3" data-owner>
-    <h2 class="h6 text-uppercase text-body-secondary mb-3">Diagnostics golden</h2>
+    <h2 class="h6 text-uppercase text-body-secondary mb-3" data-i18n="diagnostics_golden">Diagnostics golden</h2>
     <div class="small mb-2" id="dg_golden_txt"></div>
     <div class="d-flex flex-wrap gap-2 align-items-end">
-      <div><label class="form-label small mb-1" for="dg_golden">A Linux golden with the test tools</label><select class="form-select form-select-sm" id="dg_golden"></select></div>
-      <button class="btn btn-sm btn-outline-secondary" data-click="dgGolden">Save</button>
+      <div><label class="form-label small mb-1" for="dg_golden" data-i18n="a_linux_golden_with_the_test_tools">A Linux golden with the test tools</label><select class="form-select form-select-sm" id="dg_golden"></select></div>
+      <button class="btn btn-sm btn-outline-secondary" data-click="dgGolden" data-i18n="save">Save</button>
     </div>
-    <div class="small text-body-secondary mt-2">Run once in a maintenance session of it:</div>
+    <div class="small text-body-secondary mt-2" data-i18n="run_once_in_a_maintenance_session_of_it">Run once in a maintenance session of it:</div>
     <code class="d-block" style="user-select:all" id="dg_cmd"></code>
   </div>
   <div class="card card-body mb-3">
-    <h2 class="h6 text-uppercase text-body-secondary mb-3">Runs</h2>
+    <h2 class="h6 text-uppercase text-body-secondary mb-3" data-i18n="runs">Runs</h2>
     <div class="table-responsive"><table class="table table-sm align-middle mb-0" id="dg_runs">
-      <thead><tr><th>Started</th><th>PC</th><th>State</th><th>Result</th><th class="text-end" title="Highest CPU temperature of the run">CPU peak</th><th class="text-end" title="Highest graphics-card temperature of the run">Graphics peak</th><th></th></tr></thead>
+      <thead><tr><th data-i18n="started">Started</th><th data-i18n="pc">PC</th><th data-i18n="state">State</th><th data-i18n="result">Result</th><th class="text-end" title="Highest CPU temperature of the run" data-i18n-title="highest_cpu_temperature_of_the_run" data-i18n="cpu_peak">CPU peak</th><th class="text-end" title="Highest graphics-card temperature of the run" data-i18n-title="highest_graphics_card_temperature_of_the" data-i18n="graphics_peak">Graphics peak</th><th></th></tr></thead>
       <tbody></tbody></table></div>
   </div>
   <div id="dg_report" aria-live="polite"></div>

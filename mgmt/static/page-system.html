@@ -1,86 +1,90 @@
 <section id="page-system">
-  <div class="d-flex flex-wrap align-items-center gap-2 mb-4"><h1 class="h4 mb-0 me-auto">Settings</h1>
-    <a class="btn btn-sm btn-outline-secondary" href="https://broom.hainth.edu.vn/docs/settings.html" target="_blank" rel="noopener">Docs</a></div>
+  <div class="d-flex flex-wrap align-items-center gap-2 mb-4"><h1 class="h4 mb-0 me-auto" data-i18n="settings">Settings</h1>
+    <a class="btn btn-sm btn-outline-secondary" href="https://broom.hainth.edu.vn/docs/settings.html" target="_blank" rel="noopener" data-i18n="docs">Docs</a></div>
   <div class="card card-body mb-3">
-    <h2 class="h6 text-uppercase text-body-secondary mb-3">Your password</h2>
+    <h2 class="h6 text-uppercase text-body-secondary mb-3" data-i18n="language">Language</h2>
+    <select class="form-select form-select-sm w-auto" data-lang aria-label="Language" data-i18n-aria-label="language"></select>
+  </div>
+  <div class="card card-body mb-3">
+    <h2 class="h6 text-uppercase text-body-secondary mb-3" data-i18n="your_password">Your password</h2>
     <div class="d-flex flex-wrap gap-2 align-items-end">
-      <div><label class="form-label small mb-1" for="pw_cur">Current</label><input class="form-control form-control-sm" id="pw_cur" type="password" size="10" autocomplete="current-password"></div>
-      <div><label class="form-label small mb-1" for="pw_new">New</label><input class="form-control form-control-sm" id="pw_new" type="password" size="10" autocomplete="new-password"></div>
-      <div><label class="form-label small mb-1" for="pw_new2">Confirm</label><input class="form-control form-control-sm" id="pw_new2" type="password" size="10" autocomplete="new-password"></div>
-      <button class="btn btn-sm btn-primary" data-click="savePw">Change</button>
+      <div><label class="form-label small mb-1" for="pw_cur" data-i18n="current">Current</label><input class="form-control form-control-sm" id="pw_cur" type="password" size="10" autocomplete="current-password"></div>
+      <div><label class="form-label small mb-1" for="pw_new" data-i18n="new_2">New</label><input class="form-control form-control-sm" id="pw_new" type="password" size="10" autocomplete="new-password"></div>
+      <div><label class="form-label small mb-1" for="pw_new2" data-i18n="confirm">Confirm</label><input class="form-control form-control-sm" id="pw_new2" type="password" size="10" autocomplete="new-password"></div>
+      <button class="btn btn-sm btn-primary" data-click="savePw" data-i18n="change">Change</button>
       <span id="pw_msg" class="msg align-self-center"></span>
     </div>
   </div>
   <div class="card card-body mb-3" data-owner>
-    <h2 class="h6 text-uppercase text-body-secondary mb-3">Users</h2>
-    <div class="table-responsive"><table class="table table-sm align-middle w-auto mb-2" id="users"><thead><tr><th>User</th><th>Role</th><th></th></tr></thead><tbody></tbody></table></div>
+    <h2 class="h6 text-uppercase text-body-secondary mb-3" data-i18n="users">Users</h2>
+    <div class="table-responsive"><table class="table table-sm align-middle w-auto mb-2" id="users"><thead><tr><th data-i18n="user">User</th><th data-i18n="role">Role</th><th></th></tr></thead><tbody></tbody></table></div>
     <div class="d-flex flex-wrap gap-2 align-items-end">
-      <div><label class="form-label small mb-1" for="us_name">User</label><input class="form-control form-control-sm" id="us_name" size="12" placeholder="thu-ngan" autocapitalize="none" spellcheck="false"></div>
-      <div><label class="form-label small mb-1" for="us_role">Role</label><select class="form-select form-select-sm" id="us_role"><option value="staff">staff</option><option value="owner">owner</option></select></div>
-      <div><label class="form-label small mb-1" for="us_pw">Password</label><input class="form-control form-control-sm" id="us_pw" type="password" size="12" autocomplete="new-password"></div>
-      <button class="btn btn-sm btn-primary" data-click="userAdd">Add</button>
+      <div><label class="form-label small mb-1" for="us_name" data-i18n="user">User</label><input class="form-control form-control-sm" id="us_name" size="12" placeholder="thu-ngan" autocapitalize="none" spellcheck="false"></div>
+      <div><label class="form-label small mb-1" for="us_role" data-i18n="role">Role</label><select class="form-select form-select-sm" id="us_role"><option value="staff" data-i18n="staff">staff</option><option value="owner" data-i18n="owner">owner</option></select></div>
+      <div><label class="form-label small mb-1" for="us_pw" data-i18n="password">Password</label><input class="form-control form-control-sm" id="us_pw" type="password" size="12" autocomplete="new-password"></div>
+      <button class="btn btn-sm btn-primary" data-click="userAdd" data-i18n="add">Add</button>
       <span id="us_msg" class="msg align-self-center"></span>
     </div>
   </div>
   <div class="card card-body mb-3" data-owner>
-    <h2 class="h6 text-uppercase text-body-secondary mb-3">Roles</h2>
-    <div class="table-responsive"><table class="table table-sm align-middle mb-2" id="roles"><thead><tr><th>Role</th><th>May</th><th>Accounts</th><th></th></tr></thead><tbody></tbody></table></div>
+    <h2 class="h6 text-uppercase text-body-secondary mb-3" data-i18n="roles">Roles</h2>
+    <div class="table-responsive"><table class="table table-sm align-middle mb-2" id="roles"><thead><tr><th data-i18n="role">Role</th><th data-i18n="may">May</th><th data-i18n="accounts">Accounts</th><th></th></tr></thead><tbody></tbody></table></div>
     <div class="d-flex flex-wrap gap-2 align-items-end">
-      <div><label class="form-label small mb-1" for="ro_name">New role</label><input class="form-control form-control-sm" id="ro_name" size="14" placeholder="night-shift" autocapitalize="none" spellcheck="false"></div>
-      <button class="btn btn-sm btn-primary" data-click="roleAdd">Add</button>
+      <div><label class="form-label small mb-1" for="ro_name" data-i18n="new_role">New role</label><input class="form-control form-control-sm" id="ro_name" size="14" placeholder="night-shift" autocapitalize="none" spellcheck="false"></div>
+      <button class="btn btn-sm btn-primary" data-click="roleAdd" data-i18n="add">Add</button>
       <span id="ro_msg" class="msg align-self-center"></span>
     </div>
   </div>
   <div class="row g-3 mb-3">
   <div class="col-lg-5" data-owner><div class="card card-body h-100">
-    <h2 class="h6 text-uppercase text-body-secondary mb-3">HTTPS</h2>
+    <h2 class="h6 text-uppercase text-body-secondary mb-3" data-i18n="https">HTTPS</h2>
     <div id="tls_info" class="small mb-2"></div>
-    <div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="tls_on" data-change="tlsOn"><label class="form-check-label small" for="tls_on">HTTPS only</label></div>
+    <div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="tls_on" data-change="tlsOn"><label class="form-check-label small" for="tls_on" data-i18n="https_only">HTTPS only</label></div>
   </div></div>
   <div class="col-lg-7" data-owner><div class="card card-body h-100">
-    <h2 class="h6 text-uppercase text-body-secondary mb-3">Certificate</h2>
+    <h2 class="h6 text-uppercase text-body-secondary mb-3" data-i18n="certificate">Certificate</h2>
     <div class="d-flex flex-wrap gap-2 align-items-end">
-      <div><label class="form-label small mb-1" for="tls_cert">Certificate (PEM, with its chain)</label><input class="form-control form-control-sm" type="file" id="tls_cert" accept=".pem,.crt,.cer"></div>
-      <div><label class="form-label small mb-1" for="tls_key">Private key (PEM)</label><input class="form-control form-control-sm" type="file" id="tls_key" accept=".pem,.key"></div>
-      <button class="btn btn-sm btn-primary" data-click="tlsUpload">Use these</button>
-      <button class="btn btn-sm btn-outline-secondary" data-click="tlsSelfSigned">New self-signed</button>
-      <a class="btn btn-sm btn-outline-secondary" href="/api/config/tls/cert.pem">Download</a>
+      <div><label class="form-label small mb-1" for="tls_cert" data-i18n="certificate_pem_with_its_chain">Certificate (PEM, with its chain)</label><input class="form-control form-control-sm" type="file" id="tls_cert" accept=".pem,.crt,.cer"></div>
+      <div><label class="form-label small mb-1" for="tls_key" data-i18n="private_key_pem">Private key (PEM)</label><input class="form-control form-control-sm" type="file" id="tls_key" accept=".pem,.key"></div>
+      <button class="btn btn-sm btn-primary" data-click="tlsUpload" data-i18n="use_these">Use these</button>
+      <button class="btn btn-sm btn-outline-secondary" data-click="tlsSelfSigned" data-i18n="new_self_signed">New self-signed</button>
+      <a class="btn btn-sm btn-outline-secondary" href="/api/config/tls/cert.pem" data-i18n="download">Download</a>
       <span id="tls_msg" class="msg align-self-center"></span>
     </div>
   </div></div>
   </div>
   <div class="card card-body mb-3" data-owner>
-    <h2 class="h6 text-uppercase text-body-secondary mb-3">Boot menu on the PCs</h2>
+    <h2 class="h6 text-uppercase text-body-secondary mb-3" data-i18n="boot_menu_on_the_pcs">Boot menu on the PCs</h2>
     <div class="form-check form-switch mb-3"><input class="form-check-input" type="checkbox" role="switch" id="pc_menu" data-change="setPcMenu">
-      <label class="form-check-label" for="pc_menu">Show the boot menu</label></div>
-    <label class="form-label small mb-1" for="timeout">Countdown</label>
-    <div class="d-flex flex-wrap gap-2 align-items-center"><input class="form-control form-control-sm" id="timeout" type="number" min="0" max="3600" style="width:90px"> seconds
-      <button class="btn btn-sm btn-outline-primary" data-click="setTimeout_">Save</button> <span id="to_msg" class="msg"></span></div>
+      <label class="form-check-label" for="pc_menu" data-i18n="show_the_boot_menu">Show the boot menu</label></div>
+    <label class="form-label small mb-1" for="timeout" data-i18n="countdown">Countdown</label>
+    <div class="d-flex flex-wrap gap-2 align-items-center"><input class="form-control form-control-sm" id="timeout" type="number" min="0" max="3600" style="width:90px"> <span data-i18n="seconds">seconds</span>
+      <button class="btn btn-sm btn-outline-primary" data-click="setTimeout_" data-i18n="save">Save</button> <span id="to_msg" class="msg"></span></div>
   </div>
   <div class="row g-3 mb-3">
   <div class="col-lg-6" data-owner><div class="card card-body h-100">
-    <h2 class="h6 text-uppercase text-body-secondary mb-3">Update</h2>
+    <h2 class="h6 text-uppercase text-body-secondary mb-3" data-i18n="update">Update</h2>
     <div id="upd_info" class="small mb-2"></div>
     <div id="upd_busy" class="small mb-2"></div>
     <div id="upd_result" class="small mb-2"></div>
     <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
-      <button class="btn btn-sm btn-outline-secondary" data-click="updCheck">Check now</button>
-      <button class="btn btn-sm btn-primary" data-click="updNow">Update now</button>
+      <button class="btn btn-sm btn-outline-secondary" data-click="updCheck" data-i18n="check_now">Check now</button>
+      <button class="btn btn-sm btn-primary" data-click="updNow" data-i18n="update_now">Update now</button>
       <span id="upd_msg" class="msg"></span>
     </div>
     <div class="d-flex flex-wrap gap-2 align-items-end">
-      <div><label class="form-label small mb-1" for="upd_tag">A specific release (tag)</label><input class="form-control form-control-sm mono" id="upd_tag" size="24" placeholder="2026-12-13T00-51-49Z" autocapitalize="none" spellcheck="false"></div>
-      <button class="btn btn-sm btn-outline-primary" data-click="updTag">Update to this tag</button>
+      <div><label class="form-label small mb-1" for="upd_tag" data-i18n="a_specific_release_tag">A specific release (tag)</label><input class="form-control form-control-sm mono" id="upd_tag" size="24" placeholder="2026-12-13T00-51-49Z" autocapitalize="none" spellcheck="false"></div>
+      <button class="btn btn-sm btn-outline-primary" data-click="updTag" data-i18n="update_to_this_tag">Update to this tag</button>
     </div>
   </div></div>
   <div class="col-lg-6" data-owner><div class="card card-body h-100">
-    <h2 class="h6 text-uppercase text-body-secondary mb-3">Automatic update</h2>
+    <h2 class="h6 text-uppercase text-body-secondary mb-3" data-i18n="automatic_update">Automatic update</h2>
     <div class="form-check form-switch mb-3"><input class="form-check-input" type="checkbox" role="switch" id="upd_auto" data-change="updAuto">
-      <label class="form-check-label small" for="upd_auto">Update when idle</label></div>
+      <label class="form-check-label small" for="upd_auto" data-i18n="update_when_idle">Update when idle</label></div>
     <div class="d-flex flex-wrap gap-2 align-items-end">
-      <div><label class="form-label small mb-1" for="upd_at">Update once at</label><input class="form-control form-control-sm" id="upd_at" type="datetime-local"></div>
-      <button class="btn btn-sm btn-outline-primary" data-click="updSchedule">Schedule</button>
-      <button class="btn btn-sm btn-outline-secondary" data-click="updUnschedule">Cancel</button>
+      <div><label class="form-label small mb-1" for="upd_at" data-i18n="update_once_at">Update once at</label><input class="form-control form-control-sm" id="upd_at" type="datetime-local"></div>
+      <button class="btn btn-sm btn-outline-primary" data-click="updSchedule" data-i18n="schedule">Schedule</button>
+      <button class="btn btn-sm btn-outline-secondary" data-click="updUnschedule" data-i18n="cancel">Cancel</button>
       <span id="upd_at_msg" class="msg"></span>
     </div>
   </div></div>

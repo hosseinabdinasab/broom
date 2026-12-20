@@ -70,6 +70,7 @@ async function showPage(p){
     catch(e){document.getElementById('main').innerHTML='<p class="form-text">failed to load page '+p+'</p>';return;}
   }
   document.getElementById('main').innerHTML=fragCache[p];
+  await i18nReady;applyI18n(document.getElementById('main'));fillLang(document.getElementById('main'));
   curPage=p;
   if(loaders[p])loaders[p]();
 }

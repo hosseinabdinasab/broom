@@ -1,63 +1,63 @@
 <section id="page-devices">
-  <div class="d-flex flex-wrap align-items-center gap-2 mb-4"><h1 class="h4 mb-0 me-auto">Devices</h1>
-    <a class="btn btn-sm btn-outline-secondary" href="https://broom.hainth.edu.vn/docs/machines.html#devices" target="_blank" rel="noopener">Docs</a>
-    <button class="btn btn-sm btn-outline-secondary" data-click="loadDevices" title="Refresh" aria-label="Refresh"><svg class="ic" aria-hidden="true"><use href="/icons.svg#refresh"/></svg></button></div>
+  <div class="d-flex flex-wrap align-items-center gap-2 mb-4"><h1 class="h4 mb-0 me-auto" data-i18n="devices">Devices</h1>
+    <a class="btn btn-sm btn-outline-secondary" href="https://broom.hainth.edu.vn/docs/machines.html#devices" target="_blank" rel="noopener" data-i18n="docs">Docs</a>
+    <button class="btn btn-sm btn-outline-secondary" data-click="loadDevices" title="Refresh" data-i18n-title="refresh" aria-label="Refresh" data-i18n-aria-label="refresh"><svg class="ic" aria-hidden="true"><use href="/icons.svg#refresh"/></svg></button></div>
   <div id="dv_msg" class="msg mb-2" style="white-space:pre-wrap"></div>
   <div class="card card-body mb-3" id="dv_detail" hidden></div>
   <div class="row g-3 mb-3">
   <div class="col-xl-8"><div class="card card-body h-100">
-    <h2 class="h6 text-uppercase text-body-secondary mb-3">Selected machines</h2>
+    <h2 class="h6 text-uppercase text-body-secondary mb-3" data-i18n="selected_machines">Selected machines</h2>
     <div class="d-flex flex-wrap gap-2 align-items-center">
-      <span id="dv_sel" class="msg">0 selected</span>
-      <label class="visually-hidden" for="dv_bulk_grp">Group</label><select class="form-select form-select-sm w-auto" id="dv_bulk_grp" data-change="grpNew"></select>
-      <button class="btn btn-sm btn-outline-primary" data-click="dvBulk" data-args='["group"]'>Set group</button>
+      <span id="dv_sel" class="msg" data-i18n="0_selected">0 selected</span>
+      <label class="visually-hidden" for="dv_bulk_grp" data-i18n="group">Group</label><select class="form-select form-select-sm w-auto" id="dv_bulk_grp" data-change="grpNew"></select>
+      <button class="btn btn-sm btn-outline-primary" data-click="dvBulk" data-args='["group"]' data-i18n="set_group">Set group</button>
       <select class="form-select form-select-sm w-auto" id="dv_bulk_img"></select>
-      <button class="btn btn-sm btn-outline-primary" data-click="dvBulk" data-args='["image"]'>Set image</button>
-      <button class="btn btn-sm btn-outline-primary" data-click="dvBulk" data-args='["wake"]'>Wake</button>
-      <button class="btn btn-sm btn-outline-danger" data-click="dvBulk" data-args='["delete"]'>Delete</button>
+      <button class="btn btn-sm btn-outline-primary" data-click="dvBulk" data-args='["image"]' data-i18n="set_image">Set image</button>
+      <button class="btn btn-sm btn-outline-primary" data-click="dvBulk" data-args='["wake"]' data-i18n="wake">Wake</button>
+      <button class="btn btn-sm btn-outline-danger" data-click="dvBulk" data-args='["delete"]' data-i18n="delete">Delete</button>
     </div>
   </div></div>
   <div class="col-xl-4"><div class="card card-body h-100">
-    <h2 class="h6 text-uppercase text-body-secondary mb-3">Name and register new PCs</h2>
+    <h2 class="h6 text-uppercase text-body-secondary mb-3" data-i18n="name_and_register_new_pcs">Name and register new PCs</h2>
     <div class="d-flex flex-wrap gap-2 align-items-center">
-      <input class="form-control form-control-sm w-auto" id="dv_prefix" value="PC" size="4" title="name prefix">
-      <input class="form-control form-control-sm" id="dv_start" type="number" value="1" min="0" style="width:72px" title="first number">
-      <select class="form-select form-select-sm w-auto" id="dv_digits" title="digits"><option>1</option><option selected>2</option><option>3</option></select>
-      <button class="btn btn-sm btn-outline-primary" data-click="dvRegister" title="register the selected NEW machines with numbered names + their current IP">Register selected new</button>
+      <input class="form-control form-control-sm w-auto" id="dv_prefix" value="PC" size="4" title="name prefix" data-i18n-title="name_prefix">
+      <input class="form-control form-control-sm" id="dv_start" type="number" value="1" min="0" style="width:72px" title="first number" data-i18n-title="first_number">
+      <select class="form-select form-select-sm w-auto" id="dv_digits" title="digits" data-i18n-title="digits"><option>1</option><option selected>2</option><option>3</option></select>
+      <button class="btn btn-sm btn-outline-primary" data-click="dvRegister" title="register the selected NEW machines with numbered names + their current IP" data-i18n-title="register_the_selected_new_machines_with" data-i18n="register_selected_new">Register selected new</button>
     </div>
   </div></div>
   </div>
   <div class="card card-body mb-3">
-    <h2 class="h6 text-uppercase text-body-secondary mb-3">Machines</h2>
+    <h2 class="h6 text-uppercase text-body-secondary mb-3" data-i18n="machines">Machines</h2>
     <div class="table-responsive"><table class="table table-sm table-hover align-middle" id="devices">
-      <thead><tr><th><input class="form-check-input" type="checkbox" id="dv_all" data-click="dvSelectAll"></th><th>Hostname</th><th>Group</th><th>IP</th><th>MAC</th><th>Status</th><th>Image</th><th>License</th><th>Notes</th></tr>
+      <thead><tr><th><input class="form-check-input" type="checkbox" id="dv_all" data-click="dvSelectAll"></th><th data-i18n="hostname">Hostname</th><th data-i18n="group">Group</th><th>IP</th><th>MAC</th><th data-i18n="status">Status</th><th data-i18n="image">Image</th><th data-i18n="license">License</th><th data-i18n="notes">Notes</th></tr>
         <tr class="filters" data-input="dvRender">
           <th></th>
           <th><input class="form-control form-control-sm" id="dvf_host" placeholder="hostname"></th>
           <th><input class="form-control form-control-sm" id="dvf_grp" placeholder="group"></th>
           <th><input class="form-control form-control-sm" id="dvf_ip" placeholder="IP"></th>
           <th><input class="form-control form-control-sm" id="dvf_mac" placeholder="MAC"></th>
-          <th><select class="form-select form-select-sm" id="dvf_state"><option value="">all</option><option value="on">ON</option><option value="off">OFF</option><option value="registered">registered</option><option value="new">new</option></select></th>
+          <th><select class="form-select form-select-sm" id="dvf_state"><option value="" data-i18n="all">all</option><option value="on" data-i18n="on">ON</option><option value="off" data-i18n="off">OFF</option><option value="registered" data-i18n="registered">registered</option><option value="new" data-i18n="new">new</option></select></th>
           <th><input class="form-control form-control-sm" id="dvf_img" placeholder="image"></th>
-          <th><select class="form-select form-select-sm" id="dvf_lic"><option value="">all</option><option value="none">no key</option><option value="armed">armed</option><option value="sent">sent</option><option value="error">error</option></select></th>
+          <th><select class="form-select form-select-sm" id="dvf_lic"><option value="" data-i18n="all">all</option><option value="none" data-i18n="no_key">no key</option><option value="armed" data-i18n="armed">armed</option><option value="sent" data-i18n="sent">sent</option><option value="error" data-i18n="error">error</option></select></th>
           <th><input class="form-control form-control-sm" id="dvf_notes" placeholder="notes"></th>
         </tr></thead>
       <tbody></tbody></table></div>
   </div>
   <div class="card card-body mb-3">
-    <h2 class="h6 text-uppercase text-body-secondary mb-3">Add machine</h2>
+    <h2 class="h6 text-uppercase text-body-secondary mb-3" data-i18n="add_machine">Add machine</h2>
     <div class="d-flex flex-wrap gap-2 align-items-end">
       <div><label class="form-label small mb-1" for="dv_add_mac">MAC</label><input class="form-control form-control-sm" id="dv_add_mac" size="17" placeholder="aa:bb:cc:dd:ee:01"></div>
       <div><label class="form-label small mb-1" for="dv_add_ip">IP</label><input class="form-control form-control-sm" id="dv_add_ip" size="12" placeholder="10.0.0.11"></div>
-      <div><label class="form-label small mb-1" for="dv_add_host">Hostname</label><input class="form-control form-control-sm" id="dv_add_host" size="10" maxlength="15" placeholder="PC01"></div>
-      <button class="btn btn-sm btn-primary" data-click="dvAdd">Add</button>
+      <div><label class="form-label small mb-1" for="dv_add_host" data-i18n="hostname">Hostname</label><input class="form-control form-control-sm" id="dv_add_host" size="10" maxlength="15" placeholder="PC01"></div>
+      <button class="btn btn-sm btn-primary" data-click="dvAdd" data-i18n="add">Add</button>
     </div>
   </div>
   <div class="card card-body mb-3">
-    <h2 class="h6 text-uppercase text-body-secondary mb-3">Import / export</h2>
+    <h2 class="h6 text-uppercase text-body-secondary mb-3" data-i18n="import_export">Import / export</h2>
     <div class="d-flex flex-wrap gap-2">
-      <button class="btn btn-sm btn-outline-secondary" data-click="href" data-args='["/api/machines/export.csv"]'>Export CSV</button>
-      <label class="btn btn-sm btn-outline-secondary mb-0">Import CSV<input type="file" accept=".csv,text/csv" hidden data-change="dvImport"></label>
+      <button class="btn btn-sm btn-outline-secondary" data-click="href" data-args='["/api/machines/export.csv"]' data-i18n="export_csv">Export CSV</button>
+      <label class="btn btn-sm btn-outline-secondary mb-0"><span data-i18n="import_csv">Import CSV</span><input type="file" accept=".csv,text/csv" hidden data-change="dvImport"></label>
     </div>
   </div>
 </section>
