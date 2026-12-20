@@ -12,11 +12,11 @@ async function loadNotices(){const b=document.getElementById('noticebar');if(!b)
   const key=l.map(x=>x.id).join(',');if(key===noticeIds)return;noticeIds=key;b.hidden=!l.length;
   b.innerHTML=l.slice().reverse().map(x=>`<div class="alert alert-warning d-flex gap-2 align-items-start py-2 mb-2" role="alert">
     <div class="flex-grow-1"><span class="small text-body-secondary">${esc(new Date(x.at*1000).toLocaleString())}${x.n>1?' · seen '+esc(x.n)+' times':''}</span><br>${esc(x.text)}</div>
-    <button class="btn btn-sm btn-outline-secondary" data-owner ${act('noticeDismiss',x.id)}>Dismiss</button></div>`).join('')
-    +(l.length>1?`<div class="text-end mb-2"><button class="btn btn-sm btn-link" data-owner ${act('noticeDismiss',null)}>Dismiss all</button></div>`:'');}
+    <button class="btn btn-sm btn-outline-secondary" data-owner ${act('noticeDismiss',x.id)}>${esc(_t('dismiss','Dismiss'))}</button></div>`).join('')
+    +(l.length>1?`<div class="text-end mb-2"><button class="btn btn-sm btn-link" data-owner ${act('noticeDismiss',null)}>${esc(_t('dismiss_all','Dismiss all'))}</button></div>`:'');}
 async function noticeDismiss(id){try{await j('/api/notices/dismiss',mk(id==null?{}:{id}));}catch(e){toast(e.message,true);}noticeIds=null;loadNotices();}
 async function dlRebuild(golden,id,name){
-  if(!await sure(`Set ${name} up again? At its next start its base is dropped: its name, Remote agent key and first-boot setup are made anew.`))return;
+  if(!await sure(_t('set_up_again_at_its_next_start_its_base','Set {0} up again? At its next start its base is dropped: its name, Remote agent key and first-boot setup are made anew.',[name])))return;
   try{const r=await j('/api/diskless/rebuild',mk({name:golden,id}));toast(r.status);}catch(e){toast(e.message,true);}}
 // Non-blocking notification (Bootstrap toast, bottom right); errors stay longer and in red.
 function toast(msg,err){const t=document.getElementById('toast');
@@ -39,5 +39,5 @@ function dialog(title,text,value,multi){
     bootstrap.Modal.getOrCreateInstance(m).show();});
 }
 const ask=(title,text,value,multi)=>dialog(title,text,value??'',multi);
-const sure=text=>dialog('Confirm',text);
+const sure=text=>dialog(_t('confirm','Confirm'),text);
 

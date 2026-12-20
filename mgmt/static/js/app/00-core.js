@@ -3,7 +3,7 @@ const darkQ=matchMedia('(prefers-color-scheme: dark)');
 const setTheme=()=>document.documentElement.dataset.bsTheme=darkQ.matches?'dark':'light';
 setTheme();darkQ.addEventListener('change',setTheme);
 async function j(url,opt){const r=await fetch(url,opt);
-  if(r.status===401){location.replace('/login');throw new Error('login required');}
+  if(r.status===401){location.replace('/login');throw new Error(_t('login_required','login required'));}
   if(!r.ok)throw new Error(await r.text());return r.json()}
 const esc=s=>(s==null?'':String(s)).replace(/[&<>"'`]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','`':'&#96;'}[c]));
 // Icons = symbols of /icons.svg, drawn in the text colour (class n colours ok / err / wait / warn; '' = none).
@@ -35,14 +35,14 @@ const GRP_NEW='+new';   // no group can be called that (letters / digits / _ / -
 function grpOpts(cur,none,fresh){
   const l=!cur||grpNames.some(g=>grpSame(g,cur))?grpNames:[...grpNames,cur];
   return (none==null?'':`<option value="">${esc(none)}</option>`)+l.map(g=>`<option value="${esc(g)}"${grpSame(g,cur)?' selected':''}>${esc(g)}</option>`).join('')
-    +(fresh?`<option value="${esc(GRP_NEW)}">New group…</option>`:'');}
+    +(fresh?`<option value="${esc(GRP_NEW)}">${esc(_t('new_group_2','New group…'))}</option>`:'');}
 // The list `id` filled, its choice kept (cur given = that one chosen instead).
 function grpFill(id,none,fresh,cur){const e=document.getElementById(id);if(!e||document.activeElement===e)return;
   e.innerHTML=grpOpts(cur===undefined?(e.value===GRP_NEW?'':e.value):cur,none,fresh);}
 // "New group…" chosen in a list: its name is asked, the group made, and chosen in that list.
 async function grpNew(el){if(el.value!==GRP_NEW)return;
   const none=el.options[0]&&el.options[0].value===''?el.options[0].textContent:null;
-  const n=((await ask('New group','Its name (letters, digits, _ and -, at most 32):'))||'').trim();
+  const n=((await ask(_t('new_group','New group'),_t('its_name_letters_digits_and_at_most_32','Its name (letters, digits, _ and -, at most 32):')))||'').trim();
   let cur='';
   if(n){try{await j('/api/groups/create',mk({name:n}));await loadGroupNames();cur=n;}catch(e){toast(e.message,true);}}
   el.innerHTML=grpOpts(cur,none,true);}
@@ -50,7 +50,7 @@ async function grpNew(el){if(el.value!==GRP_NEW)return;
 function grpBoxes(id,on){const e=document.getElementById(id);if(!e)return;on=on||[];
   const l=[...grpNames,...on.filter(x=>!grpNames.some(g=>grpSame(g,x)))];
   e.innerHTML=l.map(g=>`<label class="form-check mb-0"><input class="form-check-input" type="checkbox" value="${esc(g)}"${on.some(x=>grpSame(x,g))?' checked':''}> ${esc(g)}</label>`).join('')
-    ||'<span class="text-body-secondary">no group yet (Groups page)</span>';}
+    ||'<span class="text-body-secondary">'+esc(_t('no_group_yet_groups_page','no group yet (Groups page)'))+'</span>';}
 const grpTicked=id=>[...document.querySelectorAll('#'+CSS.escape(id)+' input:checked')].map(e=>e.value);
 
 // ---- tabs: load HTML fragments on demand (/ui/<page>) + only load data for the tab being viewed ----
@@ -67,7 +67,7 @@ async function showPage(p){
       if(r.status===401){location.replace('/login');return;} // session expired: never cache the "login required" text
       if(!r.ok)throw new Error(r.status);
       fragCache[p]=await r.text();}
-    catch(e){document.getElementById('main').innerHTML='<p class="form-text">failed to load page '+p+'</p>';return;}
+    catch(e){document.getElementById('main').innerHTML='<p class="form-text">'+esc(_t('failed_to_load_page','failed to load page'))+' '+p+'</p>';return;}
   }
   document.getElementById('main').innerHTML=fragCache[p];
   await i18nReady;applyI18n(document.getElementById('main'));fillLang(document.getElementById('main'));

@@ -1,12 +1,14 @@
 // The web UI in the reader's language. The pages carry the English text and a key: data-i18n (the element's text),
 // data-i18n-title / -placeholder / -aria-label (that attribute). A translation is one file, i18n/<lang>.json, with
-// the keys of i18n/en.json; a key it lacks stays English. Scripts use t(key, english).
+// the keys of i18n/en.json; a key it lacks stays English. Scripts use _t(key, english).
 // Filled from the server's list of the files in i18n/ (code → the language's own name).
 let LANGS={en:'English'};
 let i18nDict={};
 function uiLang(){let l;try{l=localStorage.getItem('lang');}catch(e){}
   l=l||(navigator.language||'en').slice(0,2);return LANGS[l]?l:'en';}
-const t=(key,english)=>i18nDict[key]??english;
+// {0}, {1}… of the text = args.
+const _t=(key,english,args)=>{const s=i18nDict[key]??english;
+  return args?s.replace(/\{(\d+)\}/g,(m,i)=>i in args?args[i]:m):s;};
 function applyI18n(root){
   for(const attr of ['','-title','-placeholder','-aria-label']){
     for(const e of root.querySelectorAll('[data-i18n'+attr+']')){
@@ -17,8 +19,10 @@ function setLang(l){try{localStorage.setItem('lang',l);}catch(e){}location.reloa
 function fillLang(root){for(const s of root.querySelectorAll('select[data-lang]')){
   s.innerHTML=Object.entries(LANGS).map(([k,n])=>`<option value="${k}">${n}</option>`).join('');
   s.value=uiLang();s.onchange=()=>setLang(s.value);}}
+const NEXT=document.currentScript&&document.currentScript.dataset.then;
 const i18nReady=(async()=>{
   try{const r=await fetch('/i18n/index.json');if(r.ok)LANGS=await r.json();}catch(e){}
   const l=uiLang();document.documentElement.lang=l;
   if(l!=='en'){try{const r=await fetch('/i18n/'+l+'.json');if(r.ok)i18nDict=await r.json();}catch(e){}}
-  applyI18n(document);fillLang(document);})();
+  applyI18n(document);fillLang(document);
+  if(NEXT){const s=document.createElement('script');s.src=NEXT;document.documentElement.append(s);}})();

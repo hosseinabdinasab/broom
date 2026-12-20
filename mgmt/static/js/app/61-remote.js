@@ -17,7 +17,7 @@ async function loadRemote(){
   // Group filter: the groups of the machines with an agent (the choice is kept when still there).
   const gs=document.getElementById('rm_wgrp'),cur=gs.value||rmWallGrp;
   const groups=[...new Set([...rmAgents,...rmMaint].map(a=>a.grp).filter(Boolean))].sort();
-  gs.innerHTML='<option value="">All</option>'+groups.map(g=>`<option value="${esc(g)}">${esc(g)}</option>`).join('');
+  gs.innerHTML='<option value="">'+esc(_t('all_2','All'))+'</option>'+groups.map(g=>`<option value="${esc(g)}">${esc(g)}</option>`).join('');
   gs.value=groups.includes(cur)?cur:'';rmWallGrp=gs.value;
   rmWallSizeInit();
   const q=new URLSearchParams(location.search).get('host');
@@ -56,22 +56,22 @@ function showWall(){
   const first=(rmWallPg-1)*rmWallN,page=list.slice(first,first+rmWallN);
   document.getElementById('rm_wall_n').textContent=rmAgents.length?'('+rmAgents.length+')':'';
   document.getElementById('rm_wall_empty').classList.toggle('d-none',rmAgents.length+rmMaint.length>0);
-  document.getElementById('rm_wpage').textContent=list.length?`${first+1}–${first+page.length} of ${list.length}`:'0';
+  document.getElementById('rm_wpage').textContent=list.length?_t('of','{0}–{1} of {2}',[first+1,first+page.length,list.length]):'0';
   const grid=document.getElementById('rm_wall');grid.innerHTML='';
   if(document.hidden)return;   // nothing streams in a hidden tab; shown again → visibilitychange redraws
   const gen=rmWallGen;
   for(const a of page){
     const fig=document.createElement('figure');fig.className='m-0 text-center position-relative';fig.style.cursor='pointer';
     if(a.maint){   // no screen to show: the tile says why, and leads to its session
-      fig.title='The session of '+a.host+' (Maintenance page)';fig.onclick=()=>{history.pushState(null,'','/maintenance');showPage('maintenance');};
-      fig.innerHTML=`<div class="border border-warning border-2 rounded d-flex align-items-center justify-content-center small text-body-secondary bg-body-tertiary px-3" style="width:320px;max-width:100%;aspect-ratio:16/9">no live screen: Windows (C:) of ${esc(a.maint)} is open for changes on this PC</div>
-        <figcaption class="small mono mt-1">${esc(a.host)} <span class="badge text-bg-warning">Maintenance</span></figcaption>`;
+      fig.title=_t('the_session_of','The session of')+' '+a.host+' ('+_t('maintenance_page','Maintenance page)');fig.onclick=()=>{history.pushState(null,'','/maintenance');showPage('maintenance');};
+      fig.innerHTML=`<div class="border border-warning border-2 rounded d-flex align-items-center justify-content-center small text-body-secondary bg-body-tertiary px-3" style="width:320px;max-width:100%;aspect-ratio:16/9">${esc(_t('no_live_screen_windows_c_of','no live screen: Windows (C:) of'))} ${esc(a.maint)} is open for changes on this PC</div>
+        <figcaption class="small mono mt-1">${esc(a.host)} <span class="badge text-bg-warning">${esc(_t('maintenance','Maintenance'))}</span></figcaption>`;
       grid.appendChild(fig);continue;}
-    fig.title='Control '+a.host;fig.onclick=()=>remoteTo(a.host);
+    fig.title=_t('control','Control')+' '+a.host;fig.onclick=()=>remoteTo(a.host);
     const cv=document.createElement('canvas');cv.width=320;cv.height=180;
     cv.className='border rounded';cv.style.width='320px';cv.style.maxWidth='100%';cv.style.height='auto';cv.style.background='#111';
     const note=document.createElement('div');note.className='position-absolute top-50 start-50 translate-middle small text-white d-none';
-    note.textContent='in use';
+    note.textContent=_t('in_use_2','in use');
     const cap=document.createElement('figcaption');cap.className='small mono mt-1';cap.textContent=a.host;
     const mark=rmMark[(a.host||'').toLowerCase()];
     if(mark){const b=document.createElement('span');b.className='badge text-bg-warning ms-1';b.textContent=mark;cap.appendChild(b);}

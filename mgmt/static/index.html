@@ -100,6 +100,6 @@
 
 <script src="/bootstrap.bundle.min.js?v=__VERSION__"></script>
 <script src="/chart.umd.min.js?v=__VERSION__"></script>
-<script src="/i18n.js?v=__VERSION__"></script>
+<!-- app.js is added by i18n.js once the dictionary is in: its strings are read as it loads. -->
+<script src="/i18n.js?v=__VERSION__" data-then="/app.js?v=__VERSION__"></script>
 <script src="/crypto.js?v=__VERSION__"></script>
-<script src="/app.js?v=__VERSION__"></script>

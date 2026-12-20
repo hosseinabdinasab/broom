@@ -21,10 +21,10 @@ async function loadBench(){
     const at=Math.max(0,...[boot,disk,net].filter(Boolean).map(r=>r.at));
     const stage=boot&&/stage (\d+)s/.exec(boot.detail);
     return `<tr><td><input type="checkbox" class="b_sel form-check-input" value="${esc(mac)}"${checked.has(mac)?' checked':''}></td>
-      <td><b>${esc(bName(mac))}</b> <span class="mono">${esc(mac)}</span>${d.pending.includes(mac)?' <span class="badge rounded-pill text-bg-warning" title="measured at its next boot">waiting</span>':''}</td>
+      <td><b>${esc(bName(mac))}</b> <span class="mono">${esc(mac)}</span>${d.pending.includes(mac)?' <span class="badge rounded-pill text-bg-warning" title="'+esc(_t('measured_at_its_next_boot','measured at its next boot'))+'">waiting</span>':''}</td>
       <td title="${esc(boot?boot.detail:'')}">${esc(bVal(boot))}${stage?` <span class="mono">(stage ${esc(stage[1])} s)</span>`:''}</td>
       <td title="${esc(disk?disk.detail:'')}">${bBar(disk,max('disk'))}</td><td>${bBar(net,max('net'))}</td>
-      <td class="mono">${at?esc(bTime(at)):'—'}</td></tr>`;}).join('')||'<tr><td colspan=6 class="mono">no machines yet</td></tr>';
+      <td class="mono">${at?esc(bTime(at)):'—'}</td></tr>`;}).join('')||'<tr><td colspan=6 class="mono">'+esc(_t('no_machines_yet','no machines yet'))+'</td></tr>';
   const sel=document.getElementById('b_hmac'),cur=sel.value;
   sel.innerHTML='<option value="">all</option><option value="server">server</option>'+macs.map(m=>`<option value="${esc(m)}">${esc(bName(m))}</option>`).join('');
   sel.value=cur;
@@ -85,7 +85,7 @@ async function loadBenchHist(){
   const rows=await j('/api/bench/history?mac='+encodeURIComponent(sel.value));
   document.querySelector('#b_hist tbody').innerHTML=rows.map(r=>`<tr><td class="mono">${esc(bTime(r.at))}</td><td>${esc(bName(r.mac))}</td>
     <td>${esc(BENCH_KINDS[r.kind]?BENCH_KINDS[r.kind][0]:r.kind)}</td><td><b>${esc(bVal(r))}</b></td><td class="mono">${esc(r.detail)}</td></tr>`).join('')
-    ||'<tr><td colspan=5 class="mono">no results yet</td></tr>';
+    ||'<tr><td colspan=5 class="mono">'+esc(_t('no_results_yet','no results yet'))+'</td></tr>';
 }
 // iSCSI now: pushed every second over SSE while the Server page is open (showPage closes it on leaving).
 // One stream for every tab showing that page (sharedStream).
@@ -97,13 +97,13 @@ function loadIscsi(){
 }
 function showIscsi(d){
   const el=document.getElementById('b_iscsi');if(!el)return;
-  if(d.daemon==='none'){el.textContent='iSCSI daemon not running';return;}
-  if(!d.targets.length&&!d.peers.length){el.textContent='no client connected';return;}
+  if(d.daemon==='none'){el.textContent=_t('iscsi_daemon_not_running','iSCSI daemon not running');return;}
+  if(!d.targets.length&&!d.peers.length){el.textContent=_t('no_client_connected','no client connected');return;}
   const mb=x=>x.toFixed(1)+' MB/s';
   el.innerHTML=`<div class="d-flex flex-wrap align-items-start gap-4">
-    <table class="table table-sm w-auto mb-0"><thead><tr><th>Target</th><th>Sessions</th><th>Read</th></tr></thead><tbody>${d.targets.map(t=>
+    <table class="table table-sm w-auto mb-0"><thead><tr><th>${esc(_t('target','Target'))}</th><th>${esc(_t('sessions','Sessions'))}</th><th>${esc(_t('read','Read'))}</th></tr></thead><tbody>${d.targets.map(t=>
       `<tr><td>${esc(t.name)}${t.ram?' <span class="badge text-bg-secondary">RAM</span>':''}</td><td>${t.sessions}</td><td>${mb(t.mbps)}</td></tr>`).join('')}</tbody></table>
-    <table class="table table-sm w-auto mb-0"><thead><tr><th>Client</th><th>Read</th></tr></thead><tbody>${d.peers.map(p=>
+    <table class="table table-sm w-auto mb-0"><thead><tr><th>${esc(_t('client','Client'))}</th><th>${esc(_t('read','Read'))}</th></tr></thead><tbody>${d.peers.map(p=>
       `<tr><td>${esc(p.host||p.ip)} <span class="mono">${esc(p.ip)}</span></td><td>${p.mbps>0?mb(p.mbps):'<span class="mono">idle</span>'}</td></tr>`).join('')||'<tr><td colspan=2 class="mono">none</td></tr>'}</tbody></table></div>`;
 }
 // Server resources (sysmon.rs): "res" on /api/events every 2 s → the alert banner (every page) + "Server now".
@@ -111,7 +111,7 @@ let lastRes=null;
 function showRes(d){lastRes=d;
   const bar=document.getElementById('alertbar');
   if(bar){bar.hidden=!d.alerts.length;
-    if(d.alerts.length)bar.innerHTML=`<b>${ic('warn')} Server at its limit:</b> ${esc(d.alerts.join(', '))} (threshold ${d.limit}%) — clients boot and load slower. <a class="alert-link" href="/server" data-click="go" data-args='["server"]'>Details</a>`;}
+    if(d.alerts.length)bar.innerHTML=`<b>${ic('warn')} Server at its limit:</b> ${esc(d.alerts.join(', '))} (threshold ${d.limit}%) — clients boot and load slower. <a class="alert-link" href="/server" data-click="go" data-args='["server"]'>${esc(_t('details','Details'))}</a>`;}
   const el=document.getElementById('b_res');if(!el)return;
   // Measured values first; a bar + % only where the whole is known (none for a VM's virtual network card).
   const row=(name,pct,txt)=>`<tr><td>${name}</td><td>${pct==null?'':
@@ -125,7 +125,7 @@ function showRes(d){lastRes=d;
       +(n.virtual?` — virtual card (${n.virtual})`:''))}
     ${row('Disk busy',k.busy,k.dev?`${k.dev}: read ${rate(k.read)}, write ${rate(k.write)}`:'images on a filesystem without a block device')}
     ${row('Disk space',s.pct,s.total?`${gbs(s.used)} used of ${gbs(s.total)} (image storage)`:'image storage: unknown')}
-    ${k.health?`<tr><td>Disk health</td><td class="mono ${srvDiskBad(k.health)?'text-danger':''}">${esc(srvDiskHealth(k.health))}</td><td></td></tr>`:''}
+    ${k.health?`<tr><td>${esc(_t('disk_health','Disk health'))}</td><td class="mono ${srvDiskBad(k.health)?'text-danger':''}">${esc(srvDiskHealth(k.health))}</td><td></td></tr>`:''}
   </tbody></table>`;}
 const srvDiskBad=h=>/fail/i.test(h.status)||(h.realloc||0)>0||(h.pending||0)>0;
 function srvDiskHealth(h){const p=[];
@@ -138,8 +138,8 @@ async function benchServer(){const el=document.getElementById('bench_msg');
   try{await j('/api/bench/server',{method:'POST'});watchJob('bench:server',el,benchDone);}catch(e){say(el,' ✗ '+e.message);}}
 async function benchAsk(cancel){const m=document.getElementById('bq_msg');
   const macs=[...document.querySelectorAll('.b_sel:checked')].map(x=>x.value);
-  if(!macs.length){toast('Tick the machines first',true);return;}
-  try{await j('/api/bench/request',mk({macs,cancel}));say(m,cancel?' ✓ cancelled':` ✓ ${macs.length} machine(s) measured at their next boot`);}
+  if(!macs.length){toast(_t('tick_the_machines_first','Tick the machines first'),true);return;}
+  try{await j('/api/bench/request',mk({macs,cancel}));say(m,cancel?' ✓ cancelled':' ✓ '+_t('machine_s_measured_at_their_next_boot','{0} machine(s) measured at their next boot',[macs.length]));}
   catch(e){say(m,' ✗ '+e.message);}
   loadBench();}
 function bSelAll(el){document.querySelectorAll('.b_sel').forEach(x=>x.checked=el.checked);}

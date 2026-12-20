@@ -5,5 +5,5 @@
 let lastPing=0;
 const alive=()=>{lastPing=Date.now();setServer(true);};
 function setServer(up){const d=document.getElementById('srvdot');
-  d.classList.toggle('up',up);d.classList.toggle('down',!up);d.title=up?'server online':'server offline';}
+  d.classList.toggle('up',up);d.classList.toggle('down',!up);d.title=up?_t('server_online','server online'):_t('server_offline','server offline');}
 

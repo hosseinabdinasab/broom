@@ -19,12 +19,12 @@ async function loadDnsGate(){const box=document.getElementById('dns_groups');if(
   document.getElementById('dns_ips').value=d.exempt_ips;dnsResolveShow();
   // DNS on: the DHCP card hands out this server — its own DNS list is not used then.
   const on=d.mode==='on';document.getElementById('dhcp_dns_field').hidden=on;document.getElementById('dhcp_dns_self').hidden=!on;
-  box.innerHTML=g.groups.map(n=>`<label class="form-check"><input class="form-check-input" type="checkbox" value="${esc(n)}"${d.exempt_groups.some(x=>x.toLowerCase()===n.toLowerCase())?' checked':''}> ${esc(n)}</label>`).join('')||'<span class="mono">no groups yet</span>';
-  const ups=d.upstream.join(', '),how=d.resolve==='recursive'?`recursive: cache (${d.cached} answers), then ${ups||'the root servers'}`:`passthrough to ${ups}`;
+  box.innerHTML=g.groups.map(n=>`<label class="form-check"><input class="form-check-input" type="checkbox" value="${esc(n)}"${d.exempt_groups.some(x=>x.toLowerCase()===n.toLowerCase())?' checked':''}> ${esc(n)}</label>`).join('')||'<span class="mono">'+esc(_t('no_groups_yet','no groups yet'))+'</span>';
+  const ups=d.upstream.join(', '),how=d.resolve==='recursive'?`recursive: cache (${d.cached} answers), then ${ups||esc(_t('the_root_servers','the root servers'))}`:`passthrough to ${ups}`;
   document.getElementById('dnsg_state').textContent=d.active
-    ?`Running on ${d.server}:53, ${how} · ${d.allowed} IPs may resolve now`+(d.dhcp_full?'':` · the DHCP server is off: set the router's DHCP DNS to ${d.server}`)
-    :'Off: clients use the DNS servers of the DHCP card.';}
-function dnsResolveShow(){const l=document.getElementById('dns_up_label');if(l)l.textContent=v('dns_resolve')==='recursive'?'Asked on a cache miss (empty = root servers)':'DNS servers';}
+    ?_t('running_on_53_ips_may_resolve_now','Running on {0}:53, {1} · {2} IPs may resolve now',[d.server,how,d.allowed])+(d.dhcp_full?'':' · '+_t('the_dhcp_server_is_off_set_the_router_s','the DHCP server is off: set the router\'s DHCP DNS to {0}',[d.server]))
+    :_t('off_clients_use_the_dns_servers_of_the_d','Off: clients use the DNS servers of the DHCP card.');}
+function dnsResolveShow(){const l=document.getElementById('dns_up_label');if(l)l.textContent=v('dns_resolve')==='recursive'?_t('asked_on_a_cache_miss_empty_root_servers','Asked on a cache miss (empty = root servers)'):_t('dns_servers','DNS servers');}
 async function saveDnsGate(){const m=document.getElementById('dnsg_msg');
   const body={mode:v('dns_mode'),resolve:v('dns_resolve'),upstream:v('dns_up').split(/[\s,]+/).filter(Boolean),
     grace_min:+v('dns_grace'),exempt_ips:document.getElementById('dns_ips').value,
@@ -42,19 +42,19 @@ async function loadHostIp(){const m=document.getElementById('host_msg');if(!m||d
   set('host_iface',h.iface);set('host_ip',h.ip?h.ip+'/'+h.prefix:'');set('host_gateway',h.gateway||'');set('host_dns',(h.dns||[]).join(', '));
   document.getElementById('host_apply').disabled=!h.supported||!!h.pending;
   document.getElementById('host_rollback').hidden=!h.pending;
-  if(h.pending)say(m,`⏳ ${h.pending.want.ip}: ${h.pending.left} s to confirm`);
+  if(h.pending)say(m,'⏳ '+_t('s_to_confirm','{0}: {1} s to confirm',[h.pending.want.ip,h.pending.left]));
   else if(h.last)say(m,(h.last.ok?'✓ ':'✗ ')+h.last.text);}
 async function applyHostIp(){const m=document.getElementById('host_msg');
   const [ip,prefix]=hv('host_ip').split('/');
-  if(!prefix){say(m,'✗ IP / prefix, e.g. 10.0.0.5/24');return;}
+  if(!prefix){say(m,'✗ '+_t('ip_prefix_e_g_10_0_0_5_24','IP / prefix, e.g. 10.0.0.5/24'));return;}
   const body={iface:hv('host_iface'),ip,prefix:+prefix,gateway:hv('host_gateway'),dns:hv('host_dns').split(/[\s,]+/).filter(Boolean)};
-  if(!await sure(`Set this server's address to ${ip}/${prefix}? Without a confirmation from the new address within ${hostTimeout} s it is rolled back.`))return;
+  if(!await sure(_t('set_this_server_s_address_to_without_a_c','Set this server\'s address to {0}/{1}? Without a confirmation from the new address within {2} s it is rolled back.',[ip,prefix,hostTimeout])))return;
   let r;try{r=await j('/api/hostnet/apply',mk(body));}catch(e){say(m,'✗ '+e.message);return;}
   document.getElementById('host_apply').disabled=true;
-  say(m,'⏳ Applying…');
+  say(m,'⏳ '+_t('applying','Applying…'));
   // The server applies a second after its reply; give the network time to come up again.
   await new Promise(res=>setTimeout(res,6000));
-  if(!r.same_ip){m.innerHTML=`<a href="${esc(r.url)}">Confirm at ${esc(ip)}</a>`;location.href=r.url;return;}
+  if(!r.same_ip){m.innerHTML=`<a href="${esc(r.url)}">${esc(_t('confirm_at','Confirm at'))} ${esc(ip)}</a>`;location.href=r.url;return;}
   try{await j('/api/hostnet/confirm',mk({token:r.token}));}catch(e){toast(e.message,true);}
   loadHostIp();}
 async function rollbackHostIp(){try{await j('/api/hostnet/rollback',mk({}));}catch(e){toast(e.message,true);}loadHostIp();}
@@ -66,8 +66,8 @@ async function loadDhcp(){loadHostIp();loadDnsGate();const c=await j('/api/dhcp'
   const pl=document.getElementById('dhcp_pool');
   if(pl){const tight=c.pool_need>c.pool_size*0.9;
     pl.className='small mt-2'+(tight?' alert alert-warning py-1 px-2 mb-0':' text-body-secondary');
-    pl.textContent=`Pool: ${c.pool_size} addresses, ${c.pool_need} machines/devices need one from it.`
-      +(tight?' Too tight: widen the range, or give machines a fixed IP (Devices).':'');}
+    pl.textContent=_t('pool_addresses_machines_devices_need_one','Pool: {0} addresses, {1} machines/devices need one from it.',[c.pool_size,c.pool_need])
+      +(tight?' '+_t('too_tight_widen_the_range_or_give_machin','Too tight: widen the range, or give machines a fixed IP (Devices).'):'');}
   const dm=document.getElementById('dhcp_mode');if(dm)dm.onchange=toggleFull;toggleFull();}
 function toggleFull(){const dm=document.getElementById('dhcp_mode');if(!dm)return;
   for(const id of ['full_only','full_only_opts']){const e=document.getElementById(id);if(e)e.style.display=dm.value==='full'?'':'none';}}
