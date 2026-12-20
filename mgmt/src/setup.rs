@@ -109,7 +109,7 @@ fn tok_after(toks: &[&str], key: &str) -> Option<String> {
 }
 
 /// (iface, own ip, gateway) of the default route.
-fn detect_iface_ip() -> (Option<String>, Option<String>, Option<String>) {
+pub(crate) fn detect_iface_ip() -> (Option<String>, Option<String>, Option<String>) {
     let out = sh("ip route get 1.1.1.1 2>/dev/null");
     let toks: Vec<&str> = out.split_whitespace().collect();
     (
@@ -131,7 +131,7 @@ fn nameservers(resolv: &str) -> Vec<String> {
         .collect()
 }
 
-fn detect_dns() -> Vec<String> {
+pub(crate) fn detect_dns() -> Vec<String> {
     ["/run/systemd/resolve/resolv.conf", "/etc/resolv.conf"]
         .iter()
         .map(|f| nameservers(&std::fs::read_to_string(f).unwrap_or_default()))

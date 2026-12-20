@@ -4,8 +4,18 @@
 // address within the window is rolled back, by a transient systemd timer so it happens even if Broom dies.
 use std::net::Ipv4Addr;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::Ordering;
+
+use axum::{
+    Json, Router,
+    extract::State,
+    routing::{get, post},
+};
 
 use serde::{Deserialize, Serialize};
+
+use crate::SharedState;
+use crate::api::{ApiError, bad, ise};
 
 /// The address asked for.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -181,7 +191,6 @@ pub(crate) trait Sys {
     /// The folders directly in `dir`.
     fn subdirs(&self, dir: &Path) -> Vec<PathBuf>;
     fn write(&self, p: &Path, text: &str, mode: u32) -> Result<(), String>;
-    fn rename(&self, from: &Path, to: &Path) -> Result<(), String>;
     fn copy(&self, from: &Path, to: &Path) -> Result<(), String>;
     /// A file, or a folder with what is in it.
     fn remove(&self, p: &Path);
@@ -237,13 +246,6 @@ impl Sys for RealSys {
         std::fs::write(p, text).map_err(|e| format!("write {}: {e}", p.display()))?;
         std::fs::set_permissions(p, std::fs::Permissions::from_mode(mode))
             .map_err(|e| format!("chmod {}: {e}", p.display()))
-    }
-    fn rename(&self, from: &Path, to: &Path) -> Result<(), String> {
-        parent_of(to)?;
-        // The backup folder may be on another filesystem than /etc.
-        std::fs::rename(from, to)
-            .or_else(|_| std::fs::copy(from, to).and_then(|_| std::fs::remove_file(from)))
-            .map_err(|e| format!("move {} → {}: {e}", from.display(), to.display()))
     }
     fn copy(&self, from: &Path, to: &Path) -> Result<(), String> {
         parent_of(to)?;
@@ -862,6 +864,296 @@ pub(crate) fn rollback(sys: &dyn Sys, home: &Path, now: u64, why: &str) -> Resul
         true => Ok(()),
         false => Err(errors.join("; ")),
     }
+}
+
+// ---------- web ----------
+
+/// One change at a time in this process (apply, confirm, rollback read and write the same pending file).
+static LOCK: parking_lot::Mutex<()> = parking_lot::Mutex::new(());
+
+/// The interface's IPv4 address and prefix, and its default gateway.
+pub(crate) fn current(sys: &dyn Sys, iface: &str) -> (Option<(Ipv4Addr, u8)>, Option<Ipv4Addr>) {
+    let word_after = |text: &str, key: &str| {
+        let mut w = text.split_whitespace();
+        w.find(|t| *t == key)?;
+        w.next().map(str::to_string)
+    };
+    let addr = sys
+        .run("ip", &["-o", "-4", "addr", "show", "dev", iface])
+        .ok()
+        .and_then(|o| {
+            let (ip, p) = word_after(&o, "inet")?.split_once('/').map(|(a, b)| (a.to_string(), b.to_string()))?;
+            Some((ip.parse().ok()?, p.parse().ok()?))
+        });
+    let gateway = sys
+        .run("ip", &["-4", "route", "show", "default", "dev", iface])
+        .ok()
+        .and_then(|o| word_after(&o, "via")?.parse().ok());
+    (addr, gateway)
+}
+
+/// Every reason to refuse `w` that can be known without touching the host.
+pub(crate) fn check(sys: &dyn Sys, home: &Path, w: &Want) -> Result<Backend, String> {
+    if sys.exists(&pending_file(home)) {
+        return Err("a change is already waiting for confirmation".into());
+    }
+    iface_kind_ok(sys, &w.iface)?;
+    let backend = detect(sys, &w.iface)?;
+    plan(sys, backend, w)?;
+    let mine = current(sys, &w.iface).0.is_some_and(|(a, _)| a == w.ip);
+    // -D: exit 0 = nobody answered. Without arping the address is taken on trust.
+    if !mine && sys.has("arping") {
+        let ip = w.ip.to_string();
+        sys.run("arping", &["-D", "-q", "-c", "2", "-w", "3", "-I", &w.iface, &ip])
+            .map_err(|e| format!("{ip} seems to be already used on the network ({e})"))?;
+    }
+    Ok(backend)
+}
+
+/// The timer's (and a restart's) rollback: only once the window has ended.
+pub(crate) fn rollback_due(sys: &dyn Sys, home: &Path, now: u64) -> Result<(), String> {
+    match pending(sys, home) {
+        // 2 s: the timer may fire a moment before the whole second the deadline was counted from.
+        Some(p) if now + 2 >= p.deadline => rollback(
+            sys,
+            home,
+            now,
+            &format!("not confirmed from {} in time", p.want.ip),
+        ),
+        _ => Ok(()),
+    }
+}
+
+/// Broom's network settings that move with a confirmed change — none when it serves another interface.
+pub(crate) fn follow(dhcp_iface: &str, w: &Want) -> Vec<(&'static str, String)> {
+    if !dhcp_iface.is_empty() && dhcp_iface != w.iface {
+        return Vec::new();
+    }
+    let mask = netmask(w.prefix);
+    let subnet = Ipv4Addr::from(u32::from(w.ip) & u32::from(mask));
+    vec![
+        ("dhcp_iface", w.iface.clone()),
+        ("dhcp_server_ip", w.ip.to_string()),
+        ("dhcp_subnet", subnet.to_string()),
+        ("dhcp_netmask", mask.to_string()),
+    ]
+}
+
+pub(crate) fn confirm_url(https: bool, ip: Ipv4Addr, port: u16, token: &str) -> String {
+    let (scheme, usual) = if https { ("https", 443) } else { ("http", 80) };
+    let port = if port == usual {
+        String::new()
+    } else {
+        format!(":{port}")
+    };
+    format!("{scheme}://{ip}{port}/net-confirm#{token}")
+}
+
+/// Seconds to confirm in. HTTPS: the new address first shows a certificate warning to click through.
+pub(crate) fn default_timeout(https: bool) -> u64 {
+    if https { 120 } else { 60 }
+}
+
+pub(crate) fn now() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs())
+}
+
+fn https_on(st: &SharedState) -> bool {
+    crate::tls::enabled(st) && crate::tls::HTTPS_PORT.load(Ordering::Relaxed) != 0
+}
+
+/// A rollback's outcome nobody has seen yet → a notice on every page.
+fn tell(st: &SharedState) {
+    if let Some(mut l) = last(&RealSys, crate::home())
+        && !l.seen
+    {
+        crate::notices::add(st, "hostnet", &l.text);
+        l.seen = true;
+        set_last(&RealSys, crate::home(), &l);
+    }
+}
+
+async fn blocking<T: Send + 'static>(
+    f: impl FnOnce() -> T + Send + 'static,
+) -> Result<T, ApiError> {
+    tokio::task::spawn_blocking(f).await.map_err(ise)
+}
+
+fn rollback_at(st: SharedState, deadline: u64) {
+    tokio::spawn(async move {
+        let wait = deadline.saturating_sub(now());
+        tokio::time::sleep(std::time::Duration::from_secs(wait)).await;
+        let done = tokio::task::spawn_blocking(move || {
+            let _one = LOCK.lock();
+            let r = rollback_due(&RealSys, crate::home(), now());
+            tell(&st);
+            r
+        })
+        .await;
+        if let Ok(Err(e)) = done {
+            tracing::error!("server address: rollback: {e}");
+        }
+    });
+}
+
+/// At start: a change nobody confirmed in time is rolled back — also after a reboot, when the timer is gone.
+pub fn on_start(st: &SharedState) {
+    {
+        let _one = LOCK.lock();
+        if let Err(e) = rollback_due(&RealSys, crate::home(), now()) {
+            tracing::error!("server address: rollback: {e}");
+        }
+    }
+    if let Some(p) = pending(&RealSys, crate::home()) {
+        rollback_at(st.clone(), p.deadline);
+    }
+    tell(st);
+}
+
+pub fn routes() -> Router<SharedState> {
+    Router::new()
+        .route("/api/hostnet", get(status))
+        .route("/api/hostnet/apply", post(apply_web))
+        .route("/api/hostnet/confirm", post(confirm_web))
+        .route("/api/hostnet/rollback", post(rollback_web))
+}
+
+/// GET /api/hostnet — the distribution, what manages the network, the address now, a waiting change.
+async fn status(State(st): State<SharedState>) -> Result<Json<serde_json::Value>, ApiError> {
+    blocking(move || {
+        let sys = RealSys;
+        tell(&st);
+        let mut iface = st.db.get_config("dhcp_iface", "");
+        if iface.is_empty() {
+            iface = crate::setup::detect_iface_ip().0.unwrap_or_default();
+        }
+        let found = iface_kind_ok(&sys, &iface).and_then(|()| detect(&sys, &iface));
+        let (addr, gateway) = current(&sys, &iface);
+        let https = https_on(&st);
+        Json(serde_json::json!({
+            "distro": distro(&sys),
+            "supported": found.is_ok(),
+            "backend": found.as_ref().ok().map(|b| b.name()),
+            "error": found.as_ref().err(),
+            "iface": iface,
+            "ip": addr.map(|a| a.0),
+            "prefix": addr.map(|a| a.1),
+            "gateway": gateway,
+            "dns": crate::setup::detect_dns(),
+            "https": https,
+            "timeout": default_timeout(https),
+            "pending": pending(&sys, crate::home())
+                .map(|p| serde_json::json!({"deadline": p.deadline, "left": p.deadline.saturating_sub(now()), "want": p.want})),
+            "last": last(&sys, crate::home()),
+        }))
+    })
+    .await
+}
+
+/// POST /api/hostnet/apply (owner) — checks everything, answers with where to confirm, then applies.
+async fn apply_web(
+    State(st): State<SharedState>,
+    Json(w): Json<Want>,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    let range = (st.db.get_config("dhcp_mode", "off") == "full"
+        && st.db.get_config("dhcp_iface", "") == w.iface)
+        .then(|| {
+            let ip = |k: &str| st.db.get_config(k, "").parse::<Ipv4Addr>().ok();
+            ip("dhcp_range_start").zip(ip("dhcp_range_end"))
+        })
+        .flatten();
+    validate(&w, range).map_err(bad)?;
+    let probe = w.clone();
+    let (same_ip, backend) = blocking(move || {
+        let _one = LOCK.lock();
+        let same = current(&RealSys, &probe.iface).0.is_some_and(|(a, _)| a == probe.ip);
+        (same, check(&RealSys, crate::home(), &probe))
+    })
+    .await?;
+    let backend = backend.map_err(bad)?;
+    let https = https_on(&st);
+    let timeout = default_timeout(https);
+    let port = if https {
+        crate::tls::HTTPS_PORT.load(Ordering::Relaxed)
+    } else {
+        crate::HTTP_PORT.load(Ordering::Relaxed)
+    };
+    let token = crate::auth::random_token();
+    let url = confirm_url(https, w.ip, port, &token);
+    let reply = serde_json::json!({
+        "token": token, "url": url, "timeout": timeout, "same_ip": same_ip, "backend": backend.name(),
+    });
+    let exe = std::env::current_exe().map_err(ise)?.display().to_string();
+    tokio::spawn(async move {
+        // The reply goes out first: the change cuts this connection.
+        tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+        let _ = tokio::task::spawn_blocking(move || {
+            let _one = LOCK.lock();
+            match apply(&RealSys, crate::home(), &exe, &w, timeout, now(), &token) {
+                Ok(p) => tracing::info!(
+                    "server address: {}/{} on {} ({}), waiting {timeout} s to be confirmed",
+                    w.ip,
+                    w.prefix,
+                    w.iface,
+                    p.backend.name()
+                ),
+                Err(e) => {
+                    tracing::error!("server address: {e}");
+                    let text = format!("static IP change to {} failed: {e}", w.ip);
+                    set_last(&RealSys, crate::home(), &Last { at: now(), ok: false, text, seen: false });
+                }
+            }
+            tell(&st);
+        })
+        .await;
+    });
+    Ok(Json(reply))
+}
+
+#[derive(Deserialize)]
+struct Token {
+    token: String,
+}
+
+/// POST /api/hostnet/confirm (public: the token is the credential) — keep the change; Broom's settings follow.
+async fn confirm_web(
+    State(st): State<SharedState>,
+    Json(t): Json<Token>,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    let w = blocking(move || {
+        let _one = LOCK.lock();
+        confirm(&RealSys, crate::home(), &t.token, now())
+    })
+    .await?
+    .map_err(bad)?;
+    let keys = follow(&st.db.get_config("dhcp_iface", ""), &w);
+    for (k, v) in &keys {
+        st.db.set_config(k, v).map_err(ise)?;
+    }
+    let mut warning = None;
+    if !keys.is_empty() {
+        // The new address stays either way; a DHCP range outside the new subnet is fixed on the Network page.
+        if let Err(e) = crate::dhcp::start(&st).await {
+            tracing::warn!("server address: DHCP/TFTP restart: {e}");
+            warning = Some(format!("DHCP/TFTP did not restart: {e}"));
+        }
+    }
+    Ok(Json(serde_json::json!({"ok": true, "warning": warning})))
+}
+
+/// POST /api/hostnet/rollback (owner) — give the waiting change up now.
+async fn rollback_web(State(st): State<SharedState>) -> Result<Json<serde_json::Value>, ApiError> {
+    blocking(move || {
+        let _one = LOCK.lock();
+        let r = rollback(&RealSys, crate::home(), now(), "given up by the administrator");
+        tell(&st);
+        r
+    })
+    .await?
+    .map_err(ise)?;
+    Ok(Json(serde_json::json!({"ok": true})))
 }
 
 #[cfg(test)]

@@ -170,11 +170,6 @@ impl Sys for Fake {
         self.files.borrow_mut().insert(p.into(), text.into());
         Ok(())
     }
-    fn rename(&self, from: &Path, to: &Path) -> Result<(), String> {
-        let t = self.files.borrow_mut().remove(from).ok_or("no such file")?;
-        self.files.borrow_mut().insert(to.into(), t);
-        Ok(())
-    }
     fn copy(&self, from: &Path, to: &Path) -> Result<(), String> {
         let t = self.read(from).ok_or("no such file")?;
         self.write(to, &t, 0o600)
@@ -461,4 +456,79 @@ fn confirm_same_ip() {
     let w = Want { dns: vec![ip("1.1.1.1")], ..want() };
     apply(&f, home(), EXE, &w, 60, 2000, "tok").unwrap();
     assert_eq!(confirm(&f, home(), "tok", 2001), Ok(w));
+}
+
+// ---------- Task 4: web ----------
+
+#[test]
+fn confirm_url_forms() {
+    let a = ip("10.0.0.5");
+    assert_eq!(confirm_url(false, a, 80, "t"), "http://10.0.0.5/net-confirm#t");
+    assert_eq!(confirm_url(false, a, 8080, "t"), "http://10.0.0.5:8080/net-confirm#t");
+    assert_eq!(confirm_url(true, a, 443, "t"), "https://10.0.0.5/net-confirm#t");
+    assert_eq!(confirm_url(true, a, 8443, "t"), "https://10.0.0.5:8443/net-confirm#t");
+}
+
+/// Review Focus 1: a certificate warning on the new address eats into the window.
+#[test]
+fn timeout_longer_with_https() {
+    assert_eq!(default_timeout(false), 60);
+    assert_eq!(default_timeout(true), 120);
+}
+
+#[test]
+fn reads_current_address() {
+    let f = Fake::default()
+        .cmd(
+            "ip -o -4 addr show dev ens18",
+            Ok("2: ens18    inet 10.0.0.12/23 brd 10.0.1.255 scope global dynamic ens18\\       valid_lft 1sec\n"),
+        )
+        .cmd("ip -4 route show default dev ens18", Ok("default via 10.0.0.1 proto dhcp metric 100\n"));
+    assert_eq!(current(&f, "ens18"), (Some((ip("10.0.0.12"), 23)), Some(ip("10.0.0.1"))));
+    assert_eq!(current(&Fake::default(), "ens18"), (None, None));
+}
+
+#[test]
+fn check_refuses_an_address_in_use() {
+    let mut f = netplan_host().cmd("arping -D -q -c 2 -w 3 -I ens18 10.0.0.5", Err("exit 1"));
+    f.progs.push("arping");
+    let e = check(&f, home(), &want()).unwrap_err();
+    assert!(e.contains("already used"), "{e}");
+    // its own address is not probed
+    let f = {
+        let mut f = netplan_host()
+            .cmd("arping -D -q -c 2 -w 3 -I ens18 10.0.0.5", Err("exit 1"))
+            .cmd("ip -o -4 addr show dev ens18", Ok("2: ens18 inet 10.0.0.5/24 scope global ens18\n"));
+        f.progs.push("arping");
+        f
+    };
+    assert_eq!(check(&f, home(), &want()), Ok(Backend::Netplan));
+}
+
+#[test]
+fn rollback_due_waits_for_the_deadline() {
+    let f = netplan_host();
+    apply(&f, home(), EXE, &want(), 60, 1000, "tok").unwrap();
+    rollback_due(&f, home(), 1030).unwrap();
+    assert!(pending(&f, home()).is_some());
+    rollback_due(&f, home(), 1060).unwrap();
+    assert_eq!(pending(&f, home()), None);
+    assert!(last(&f, home()).unwrap().text.contains("not confirmed"));
+}
+
+#[test]
+fn dhcp_settings_follow_only_their_interface() {
+    let w = Want { prefix: 23, ..want() };
+    assert_eq!(follow("eth9", &w), Vec::<(&str, String)>::new());
+    let k = follow("ens18", &w);
+    assert_eq!(
+        k,
+        vec![
+            ("dhcp_iface", "ens18".to_string()),
+            ("dhcp_server_ip", "10.0.0.5".to_string()),
+            ("dhcp_subnet", "10.0.0.0".to_string()),
+            ("dhcp_netmask", "255.255.254.0".to_string()),
+        ]
+    );
+    assert_eq!(follow("", &w), k);
 }
