@@ -32,6 +32,7 @@ mod golden;
 mod goldenram;
 mod groups;
 mod hash;
+mod hostnet;
 mod images;
 mod inventory;
 mod iscsi;
