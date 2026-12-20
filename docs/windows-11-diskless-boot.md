@@ -32,7 +32,7 @@ base: a new or updated one is installed once (one extra restart) and needs no ne
 - **Server:** any x86_64 Linux (tested on Debian/Ubuntu and Rocky Linux 10), with disk space for the goldens and a
   Gigabit LAN to the clients. Broom is one binary; nothing else to install.
 - **Clients:** x86_64 PCs (UEFI or legacy BIOS), network boot (PXE) first in the boot order, and either a local SSD (Windows images are
-  cached and run there) or no disk at all, in the diskless mode ([manual](https://github.com/morningstar-sudo/broom#diskless-machines-no-ssd)).
+  cached and run there) or no disk at all, in the diskless mode ([manual](https://github.com/semi-system/broom#diskless-machines-no-ssd)).
 - **Golden:** Windows 11 Pro or Enterprise, installed in a VM (e.g. VMware) or on a real PC and captured.
 
 ## Steps
@@ -50,8 +50,8 @@ Or by hand:
 
 ```bash
 sudo mkdir -p /opt/bootrom && cd /opt/bootrom
-sudo curl -fLO https://github.com/morningstar-sudo/broom/releases/latest/download/bootrom-mgmt
-sudo curl -fLO https://github.com/morningstar-sudo/broom/releases/latest/download/SHA256SUMS
+sudo curl -fLO https://github.com/semi-system/broom/releases/latest/download/bootrom-mgmt
+sudo curl -fLO https://github.com/semi-system/broom/releases/latest/download/SHA256SUMS
 sha256sum --ignore-missing -c SHA256SUMS   # must say: bootrom-mgmt: OK
 sudo chmod +x bootrom-mgmt
 sudo ./bootrom-mgmt install-service
@@ -128,4 +128,4 @@ PC restarts once by itself, and from then on every boot is clean.
   plugged in gets no internet. Block outside DNS (ports 53, 853) on the router to make it stick.
 
 The [user guide](user-guide.md) goes through daily use step by step; the
-[full manual](https://github.com/morningstar-sudo/broom#readme) covers every option, backup and security.
+[full manual](https://github.com/semi-system/broom#readme) covers every option, backup and security.

@@ -1,124 +1,124 @@
 <section id="page-diskless">
-  <div class="d-flex flex-wrap align-items-center gap-2 mb-4"><h1 class="h4 mb-0 me-auto">Diskless</h1>
-    <a class="btn btn-sm btn-outline-secondary" href="https://broom.hainth.edu.vn/docs/diskless.html#goldens" target="_blank" rel="noopener">Docs</a>
-    <button class="btn btn-sm btn-outline-secondary" data-click="loadDiskless" title="Refresh" aria-label="Refresh"><svg class="ic" aria-hidden="true"><use href="/icons.svg#refresh"/></svg></button></div>
+  <div class="d-flex flex-wrap align-items-center gap-2 mb-4"><h1 class="h4 mb-0 me-auto" data-i18n="diskless">Diskless</h1>
+    <a class="btn btn-sm btn-outline-secondary" href="https://broom.hainth.edu.vn/docs/diskless.html#goldens" target="_blank" rel="noopener" data-i18n="docs">Docs</a>
+    <button class="btn btn-sm btn-outline-secondary" data-click="loadDiskless" title="Refresh" data-i18n-title="refresh" aria-label="Refresh" data-i18n-aria-label="refresh"><svg class="ic" aria-hidden="true"><use href="/icons.svg#refresh"/></svg></button></div>
   <div class="card card-body mb-3">
-    <h2 class="h6 text-uppercase text-body-secondary mb-3">Goldens</h2>
+    <h2 class="h6 text-uppercase text-body-secondary mb-3" data-i18n="goldens">Goldens</h2>
     <div class="table-responsive"><table class="table table-sm table-hover align-middle" id="dl_goldens">
-      <thead><tr><th>Name</th><th>OS</th><th>Size</th><th>Installer ISO</th><th title="their machines (fixed IP) boot it diskless">Groups</th><th title="version machines get at boot">Version</th><th title="machines connected now">Machines</th><th title="where it is open for changes now (a session of the Maintenance page): those writes are kept apart until Save or Discard">Open on</th><th title="work of a maintenance session, not saved yet">Unsaved work</th><th></th></tr></thead>
+      <thead><tr><th data-i18n="name">Name</th><th>OS</th><th data-i18n="size">Size</th><th data-i18n="installer_iso">Installer ISO</th><th title="their machines (fixed IP) boot it diskless" data-i18n-title="their_machines_fixed_ip_boot_it_diskless" data-i18n="groups">Groups</th><th title="version machines get at boot" data-i18n-title="version_machines_get_at_boot" data-i18n="version">Version</th><th title="machines connected now" data-i18n-title="machines_connected_now" data-i18n="machines">Machines</th><th title="where it is open for changes now (a session of the Maintenance page): those writes are kept apart until Save or Discard" data-i18n-title="where_it_is_open_for_changes_now_a_sessi" data-i18n="open_on">Open on</th><th title="work of a maintenance session, not saved yet" data-i18n-title="work_of_a_maintenance_session_not_saved" data-i18n="unsaved_work">Unsaved work</th><th></th></tr></thead>
       <tbody></tbody></table></div>
     <span id="dl_msg" class="msg"></span>
   </div>
   <div class="card card-body mb-3">
-    <h2 class="h6 text-uppercase text-body-secondary mb-3">Diskless machines</h2>
+    <h2 class="h6 text-uppercase text-body-secondary mb-3" data-i18n="diskless_machines">Diskless machines</h2>
     <div class="table-responsive"><table class="table table-sm table-hover align-middle" id="dl_machines">
-      <thead><tr><th>Golden</th><th>Machine</th><th>MAC</th><th>IP</th><th title="writes since its last boot — gone at the next one">Session</th><th title="its own first-boot setup, kept while the golden version stays">Base</th><th>Connected</th><th>iSCSI target</th><th></th></tr></thead>
+      <thead><tr><th data-i18n="golden">Golden</th><th data-i18n="machine">Machine</th><th>MAC</th><th>IP</th><th title="writes since its last boot — gone at the next one" data-i18n-title="writes_since_its_last_boot_gone_at_the_n" data-i18n="session">Session</th><th title="its own first-boot setup, kept while the golden version stays" data-i18n-title="its_own_first_boot_setup_kept_while_the" data-i18n="base">Base</th><th data-i18n="connected">Connected</th><th data-i18n="iscsi_target">iSCSI target</th><th></th></tr></thead>
       <tbody></tbody></table></div>
     <div id="dl_noip" class="small text-danger"></div>
   </div>
   <div class="card card-body mb-3" data-owner>
-    <h2 class="h6 text-uppercase text-body-secondary mb-3">New golden / change one</h2>
+    <h2 class="h6 text-uppercase text-body-secondary mb-3" data-i18n="new_golden_change_one">New golden / change one</h2>
     <div class="d-flex flex-wrap gap-2 align-items-end">
-      <div><label class="form-label small mb-1" for="dl_name">Name</label><input class="form-control form-control-sm" id="dl_name" size="12" placeholder="win11"></div>
-      <div><label class="form-label small mb-1" for="dl_os">OS</label><select class="form-select form-select-sm" id="dl_os" data-change="dlOsChanged"><option value="windows" selected>Windows</option><option value="linux">Linux</option></select></div>
-      <div><label class="form-label small mb-1" for="dl_size">Size GB</label><input class="form-control form-control-sm" id="dl_size" type="number" min="16" style="width:90px" value="256"></div>
-      <div><label class="form-label small mb-1" for="dl_iso">Installer ISO</label><select class="form-select form-select-sm" id="dl_iso"></select></div>
-      <div><span class="form-label small mb-1 d-block" id="dl_groups_l">Groups (their machines boot it)</span><div id="dl_groups" class="d-flex flex-wrap gap-3 small py-1" role="group" aria-labelledby="dl_groups_l"></div></div>
-      <button class="btn btn-sm btn-primary" data-click="saveGolden">Create / change</button>
+      <div><label class="form-label small mb-1" for="dl_name" data-i18n="name">Name</label><input class="form-control form-control-sm" id="dl_name" size="12" placeholder="win11"></div>
+      <div><label class="form-label small mb-1" for="dl_os">OS</label><select class="form-select form-select-sm" id="dl_os" data-change="dlOsChanged"><option value="windows" selected data-i18n="windows">Windows</option><option value="linux" data-i18n="linux">Linux</option></select></div>
+      <div><label class="form-label small mb-1" for="dl_size" data-i18n="size_gb">Size GB</label><input class="form-control form-control-sm" id="dl_size" type="number" min="16" style="width:90px" value="256"></div>
+      <div><label class="form-label small mb-1" for="dl_iso" data-i18n="installer_iso">Installer ISO</label><select class="form-select form-select-sm" id="dl_iso"></select></div>
+      <div><span class="form-label small mb-1 d-block" id="dl_groups_l" data-i18n="groups_their_machines_boot_it">Groups (their machines boot it)</span><div id="dl_groups" class="d-flex flex-wrap gap-3 small py-1" role="group" aria-labelledby="dl_groups_l"></div></div>
+      <button class="btn btn-sm btn-primary" data-click="saveGolden" data-i18n="create_change">Create / change</button>
       <span id="dl_fmsg" class="msg align-self-center"></span>
     </div>
   </div>
   <div class="row g-3 mb-3">
   <div class="col-lg-6" data-owner><div class="card card-body h-100">
-    <h2 class="h6 text-uppercase text-body-secondary mb-3">Run once on a Windows golden (PowerShell Admin)</h2>
+    <h2 class="h6 text-uppercase text-body-secondary mb-3" data-i18n="run_once_on_a_windows_golden_powershell">Run once on a Windows golden (PowerShell Admin)</h2>
     <code class="d-block" style="user-select:all" id="dl_scriptcmd">irm http://SERVER/broom-diskless.ps1 | iex</code>
   </div></div>
   <div class="col-lg-6" data-owner><div class="card card-body h-100">
-    <h2 class="h6 text-uppercase text-body-secondary mb-3">Run once on a Linux golden (not from an Ubuntu ISO)</h2>
+    <h2 class="h6 text-uppercase text-body-secondary mb-3" data-i18n="run_once_on_a_linux_golden_not_from_an_u">Run once on a Linux golden (not from an Ubuntu ISO)</h2>
     <code class="d-block" style="user-select:all" id="dl_scriptcmd_sh">curl -fsS http://SERVER/broom-diskless.sh | sudo sh</code>
   </div></div>
   </div>
   <div class="card card-body mb-3">
-    <h2 class="h6 text-uppercase text-body-secondary mb-3">ISO library</h2>
+    <h2 class="h6 text-uppercase text-body-secondary mb-3" data-i18n="iso_library">ISO library</h2>
     <div class="table-responsive"><table class="table table-sm table-hover align-middle" id="dl_isos">
-      <thead><tr><th>ISO</th><th>OS</th><th>Size</th><th>Added</th><th></th></tr></thead>
+      <thead><tr><th>ISO</th><th>OS</th><th data-i18n="size">Size</th><th data-i18n="added">Added</th><th></th></tr></thead>
       <tbody></tbody></table></div>
     <div class="d-flex flex-wrap gap-2 align-items-end mt-2" data-owner>
-      <div><label class="form-label small mb-1" for="dl_isofile">Installer ISO</label><input class="form-control form-control-sm" id="dl_isofile" type="file" accept=".iso"></div>
-      <div><label class="form-label small mb-1" for="dl_isoos">OS</label><select class="form-select form-select-sm" id="dl_isoos"><option value="windows" selected>Windows</option><option value="linux">Linux</option></select></div>
-      <button class="btn btn-sm btn-primary" data-click="uploadIso">Upload</button>
+      <div><label class="form-label small mb-1" for="dl_isofile" data-i18n="installer_iso">Installer ISO</label><input class="form-control form-control-sm" id="dl_isofile" type="file" accept=".iso"></div>
+      <div><label class="form-label small mb-1" for="dl_isoos">OS</label><select class="form-select form-select-sm" id="dl_isoos"><option value="windows" selected data-i18n="windows">Windows</option><option value="linux" data-i18n="linux">Linux</option></select></div>
+      <button class="btn btn-sm btn-primary" data-click="uploadIso" data-i18n="upload">Upload</button>
       <div class="progress flex-grow-1 align-self-center" id="dl_isoprog" style="display:none;height:6px;min-width:120px"><div class="progress-bar"></div></div>
       <span id="dl_isomsg" class="msg align-self-center"></span>
     </div>
   </div>
   <div class="card card-body mb-3">
-    <h2 class="h6 text-uppercase text-body-secondary mb-3">Add hardware (network card)</h2>
+    <h2 class="h6 text-uppercase text-body-secondary mb-3" data-i18n="add_hardware_network_card">Add hardware (network card)</h2>
     <div class="d-flex flex-wrap gap-2 align-items-end" data-owner>
-      <div><label class="form-label small mb-1" for="ob_golden">Golden</label><select class="form-select form-select-sm" id="ob_golden"></select></div>
-      <div><label class="form-label small mb-1" for="ob_machine">PC with the new card</label><select class="form-select form-select-sm" id="ob_machine"></select></div>
-      <button class="btn btn-sm btn-primary" data-perm="maintain" data-click="startOnboard">Start</button>
-      <button class="btn btn-sm btn-outline-secondary" data-perm="maintain" data-click="cancelOnboard">Cancel</button>
-      <button class="btn btn-sm btn-outline-secondary" data-perm="maintain" data-click="retryOnboard" title="run the server side again with the cards the PC already reported">Retry</button>
+      <div><label class="form-label small mb-1" for="ob_golden" data-i18n="golden">Golden</label><select class="form-select form-select-sm" id="ob_golden"></select></div>
+      <div><label class="form-label small mb-1" for="ob_machine" data-i18n="pc_with_the_new_card">PC with the new card</label><select class="form-select form-select-sm" id="ob_machine"></select></div>
+      <button class="btn btn-sm btn-primary" data-perm="maintain" data-click="startOnboard" data-i18n="start">Start</button>
+      <button class="btn btn-sm btn-outline-secondary" data-perm="maintain" data-click="cancelOnboard" data-i18n="cancel">Cancel</button>
+      <button class="btn btn-sm btn-outline-secondary" data-perm="maintain" data-click="retryOnboard" title="run the server side again with the cards the PC already reported" data-i18n-title="run_the_server_side_again_with_the_cards" data-i18n="retry">Retry</button>
       <span id="ob_msg" class="msg align-self-center"></span>
     </div>
     <div id="ob_missing" class="small text-danger mt-2"></div>
     <div id="ob_job" class="mt-2"></div>
     <div class="table-responsive mt-2"><table class="table table-sm table-hover align-middle" id="ob_hw">
-      <thead><tr><th>Golden</th><th>Network card</th><th>Device instance</th><th>Driver</th><th>In version</th><th>Added</th></tr></thead>
+      <thead><tr><th data-i18n="golden">Golden</th><th data-i18n="network_card">Network card</th><th data-i18n="device_instance">Device instance</th><th data-i18n="driver">Driver</th><th data-i18n="in_version">In version</th><th data-i18n="added">Added</th></tr></thead>
       <tbody></tbody></table></div>
   </div>
   <div class="card card-body mb-3">
-    <h2 class="h6 text-uppercase text-body-secondary mb-3">Server packages</h2>
+    <h2 class="h6 text-uppercase text-body-secondary mb-3" data-i18n="server_packages">Server packages</h2>
     <div id="pk_os" class="small text-body-secondary mb-2"></div>
     <div id="pk_state" class="small"></div>
     <pre id="pk_log" class="small mono mt-2 mb-0 border rounded p-2" style="max-height:14rem;overflow:auto" hidden></pre>
   </div>
   <div class="row g-3 mb-3">
   <div class="col-lg-6" data-owner><div class="card card-body h-100">
-    <h2 class="h6 text-uppercase text-body-secondary mb-3">Storage</h2>
+    <h2 class="h6 text-uppercase text-body-secondary mb-3" data-i18n="storage">Storage</h2>
     <div id="dl_places" class="d-flex flex-column gap-2"></div>
     <span id="dl_pmsg" class="msg"></span>
   </div></div>
   <div class="col-lg-6" data-owner><div class="card card-body h-100">
-    <h2 class="h6 text-uppercase text-body-secondary mb-3">Old versions</h2>
-    <label class="form-check"><input class="form-check-input" type="checkbox" id="ver_keep"> <span class="form-check-label">Keep older versions of goldens and iSCSI disks</span></label>
+    <h2 class="h6 text-uppercase text-body-secondary mb-3" data-i18n="old_versions">Old versions</h2>
+    <label class="form-check"><input class="form-check-input" type="checkbox" id="ver_keep"> <span class="form-check-label" data-i18n="keep_older_versions_of_goldens_and_iscsi">Keep older versions of goldens and iSCSI disks</span></label>
     <div class="d-flex flex-wrap gap-2 align-items-center">
-      <span>until a drive has less than</span>
-      <input class="form-control form-control-sm" id="ver_pct" type="number" min="1" max="90" style="width:80px"> % free
-      <button class="btn btn-sm btn-outline-primary" data-click="verKeepFree">Save</button> <span id="ver_msg" class="msg"></span></div>
+      <span data-i18n="until_a_drive_has_less_than">until a drive has less than</span>
+      <input class="form-control form-control-sm" id="ver_pct" type="number" min="1" max="90" style="width:80px"> <span data-i18n="free">% free</span>
+      <button class="btn btn-sm btn-outline-primary" data-click="verKeepFree" data-i18n="save">Save</button> <span id="ver_msg" class="msg"></span></div>
   </div></div>
   </div>
   <div class="card card-body mb-3" data-owner>
-    <h2 class="h6 text-uppercase text-body-secondary mb-3">Session limits</h2>
+    <h2 class="h6 text-uppercase text-body-secondary mb-3" data-i18n="session_limits">Session limits</h2>
     <div class="d-flex flex-wrap gap-3 align-items-end">
-      <div><label class="form-label small mb-1" for="room_gb">Writes per disk, GB (0 = no limit)</label><input class="form-control form-control-sm" id="room_gb" type="number" min="0" style="width:110px"></div>
-      <div><label class="form-label small mb-1" for="room_pct">Drive keeps free, %</label><input class="form-control form-control-sm" id="room_pct" type="number" min="0" max="50" style="width:110px"></div>
-      <div><label class="form-label small mb-1" for="room_pf">Windows pagefile, GB (0 = none)</label><input class="form-control form-control-sm" id="room_pf" type="number" min="0" max="64" style="width:110px"></div>
-      <button class="btn btn-sm btn-outline-primary" data-click="setRoom">Save</button> <span id="room_msg" class="msg"></span>
+      <div><label class="form-label small mb-1" for="room_gb" data-i18n="writes_per_disk_gb_0_no_limit">Writes per disk, GB (0 = no limit)</label><input class="form-control form-control-sm" id="room_gb" type="number" min="0" style="width:110px"></div>
+      <div><label class="form-label small mb-1" for="room_pct" data-i18n="drive_keeps_free">Drive keeps free, %</label><input class="form-control form-control-sm" id="room_pct" type="number" min="0" max="50" style="width:110px"></div>
+      <div><label class="form-label small mb-1" for="room_pf" data-i18n="windows_pagefile_gb_0_none">Windows pagefile, GB (0 = none)</label><input class="form-control form-control-sm" id="room_pf" type="number" min="0" max="64" style="width:110px"></div>
+      <button class="btn btn-sm btn-outline-primary" data-click="setRoom" data-i18n="save">Save</button> <span id="room_msg" class="msg"></span>
     </div>
   </div>
   <div class="card card-body mb-3" data-owner>
-    <h2 class="h6 text-uppercase text-body-secondary mb-3">Windows on the machines</h2>
+    <h2 class="h6 text-uppercase text-body-secondary mb-3" data-i18n="windows_on_the_machines">Windows on the machines</h2>
     <div class="row g-3">
-      <div class="col-md-6"><div class="small text-body-secondary mb-1">Updates and drives</div>
-        <label class="form-check"><input class="form-check-input" type="checkbox" id="win_update"> <span class="form-check-label">no Windows Update</span></label>
-        <label class="form-check"><input class="form-check-input" type="checkbox" id="win_browser"> <span class="form-check-label">Edge and Chrome do not update themselves</span></label>
-        <label class="form-check"><input class="form-check-input" type="checkbox" id="win_drivers"> <span class="form-check-label">no driver search on Windows Update</span></label>
-        <label class="form-check"><input class="form-check-input" type="checkbox" id="win_games"> <span class="form-check-label">games drives before the desktop</span></label></div>
-      <div class="col-md-6"><div class="small text-body-secondary mb-1">Security and gaming</div>
-        <label class="form-check"><input class="form-check-input" type="checkbox" id="win_defender"> <span class="form-check-label">Defender does not scan the games drives</span></label>
-        <label class="form-check"><input class="form-check-input" type="checkbox" id="win_firewall"> <span class="form-check-label">Windows Firewall off</span></label>
-        <label class="form-check"><input class="form-check-input" type="checkbox" id="win_uac"> <span class="form-check-label">no UAC prompts</span></label>
-        <label class="form-check"><input class="form-check-input" type="checkbox" id="win_gamemode"> <span class="form-check-label">Game Mode on</span></label></div>
+      <div class="col-md-6"><div class="small text-body-secondary mb-1" data-i18n="updates_and_drives">Updates and drives</div>
+        <label class="form-check"><input class="form-check-input" type="checkbox" id="win_update"> <span class="form-check-label" data-i18n="no_windows_update">no Windows Update</span></label>
+        <label class="form-check"><input class="form-check-input" type="checkbox" id="win_browser"> <span class="form-check-label" data-i18n="edge_and_chrome_do_not_update_themselves">Edge and Chrome do not update themselves</span></label>
+        <label class="form-check"><input class="form-check-input" type="checkbox" id="win_drivers"> <span class="form-check-label" data-i18n="no_driver_search_on_windows_update">no driver search on Windows Update</span></label>
+        <label class="form-check"><input class="form-check-input" type="checkbox" id="win_games"> <span class="form-check-label" data-i18n="games_drives_before_the_desktop">games drives before the desktop</span></label></div>
+      <div class="col-md-6"><div class="small text-body-secondary mb-1" data-i18n="security_and_gaming">Security and gaming</div>
+        <label class="form-check"><input class="form-check-input" type="checkbox" id="win_defender"> <span class="form-check-label" data-i18n="defender_does_not_scan_the_games_drives">Defender does not scan the games drives</span></label>
+        <label class="form-check"><input class="form-check-input" type="checkbox" id="win_firewall"> <span class="form-check-label" data-i18n="windows_firewall_off">Windows Firewall off</span></label>
+        <label class="form-check"><input class="form-check-input" type="checkbox" id="win_uac"> <span class="form-check-label" data-i18n="no_uac_prompts">no UAC prompts</span></label>
+        <label class="form-check"><input class="form-check-input" type="checkbox" id="win_gamemode"> <span class="form-check-label" data-i18n="game_mode_on">Game Mode on</span></label></div>
     </div>
-    <div class="d-flex gap-2 align-items-center mt-2"><button class="btn btn-sm btn-outline-primary" data-click="setWindows">Save</button> <span id="win_msg" class="msg"></span></div>
+    <div class="d-flex gap-2 align-items-center mt-2"><button class="btn btn-sm btn-outline-primary" data-click="setWindows" data-i18n="save">Save</button> <span id="win_msg" class="msg"></span></div>
   </div>
   <div class="card card-body mb-3" data-owner>
-    <h2 class="h6 text-uppercase text-body-secondary mb-3">Your step on each machine (PowerShell)</h2>
-    <div class="d-flex flex-wrap gap-2 align-items-center"><label class="small" for="hook_golden">Golden</label>
+    <h2 class="h6 text-uppercase text-body-secondary mb-3" data-i18n="your_step_on_each_machine_powershell">Your step on each machine (PowerShell)</h2>
+    <div class="d-flex flex-wrap gap-2 align-items-center"><label class="small" for="hook_golden" data-i18n="golden">Golden</label>
       <select class="form-select form-select-sm w-auto" id="hook_golden" data-change="hookPick"></select></div>
-    <textarea class="form-control form-control-sm mono mt-2" id="hook_text" rows="6" spellcheck="false" placeholder="runs once per machine, as the system, while it sets itself up"></textarea>
-    <div class="mt-2"><button class="btn btn-sm btn-outline-primary" data-click="setHook">Save</button> <span id="hook_msg" class="msg"></span></div>
+    <textarea class="form-control form-control-sm mono mt-2" id="hook_text" rows="6" spellcheck="false" placeholder="runs once per machine, as the system, while it sets itself up" data-i18n-placeholder="runs_once_per_machine_as_the_system_whil"></textarea>
+    <div class="mt-2"><button class="btn btn-sm btn-outline-primary" data-click="setHook" data-i18n="save">Save</button> <span id="hook_msg" class="msg"></span></div>
     <pre id="hook_out" class="small mono mt-2 mb-0 border rounded p-2" style="max-height:18rem;overflow:auto" hidden></pre>
   </div>
 </section>

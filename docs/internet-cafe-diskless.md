@@ -10,7 +10,7 @@ faq:
   - q: Do the client PCs need a disk?
     a: Not necessarily. In the default mode a Windows image is cached on an SSD in each PC and runs there. In the diskless mode the PC has no disk at all and boots Windows from the server over iSCSI (tested on a room of 34 PCs). A Linux image can also run without a disk.
   - q: How many PCs?
-    a: "Up to about 100 PCs per server; Broom itself sets no limit. The server's network and disks decide: up to 30 PCs on 1 Gbps; 30–60 PCs on 10 Gbps with an NVMe disk; 60–100 PCs on two bonded 10 Gbps ports (LACP) or 25 Gbps, PCIe 4 NVMe and 64 GB of RAM or more. Client switches at 1 Gbps with a 10 Gbps uplink, PortFast on. The cafés running it today are all small rooms — add PCs gradually and watch the Server page. Details: [Sizing](https://github.com/morningstar-sudo/broom#sizing)."
+    a: "Up to about 100 PCs per server; Broom itself sets no limit. The server's network and disks decide: up to 30 PCs on 1 Gbps; 30–60 PCs on 10 Gbps with an NVMe disk; 60–100 PCs on two bonded 10 Gbps ports (LACP) or 25 Gbps, PCIe 4 NVMe and 64 GB of RAM or more. Client switches at 1 Gbps with a 10 Gbps uplink, PortFast on. The cafés running it today are all small rooms — add PCs gradually and watch the Server page. Details: [Sizing](https://github.com/semi-system/broom#sizing)."
   - q: Do games with anti-cheat run?
     a: FACEIT Anti-Cheat runs with Secure Boot (no MOK needed), TPM 2.0 and HVCI — see the [FACEIT guide](faceit-diskless.html).
   - q: Can the owner see the PCs' screens?
@@ -55,7 +55,7 @@ installed or deleted is gone.
 - **Server:** an x86_64 machine running Linux, disk space for the images, Gigabit LAN to the clients.
 - **Clients:** UEFI or legacy BIOS PCs with network boot (PXE) first, and either **an SSD in each** (the Windows image
   is cached and runs there) or **no disk at all** (diskless mode: Windows boots from the server over iSCSI, UEFI only,
-  see the [manual](https://github.com/morningstar-sudo/broom#diskless-machines-no-ssd)).
+  see the [manual](https://github.com/semi-system/broom#diskless-machines-no-ssd)).
 - **Image:** Windows 11 Pro or Enterprise installed in a virtual machine (e.g. VMware), or on one of the room's PCs
   and captured.
 
@@ -74,8 +74,8 @@ Or by hand:
 
 ```bash
 sudo mkdir -p /opt/bootrom && cd /opt/bootrom
-sudo curl -fLO https://github.com/morningstar-sudo/broom/releases/latest/download/bootrom-mgmt
-sudo curl -fLO https://github.com/morningstar-sudo/broom/releases/latest/download/SHA256SUMS
+sudo curl -fLO https://github.com/semi-system/broom/releases/latest/download/bootrom-mgmt
+sudo curl -fLO https://github.com/semi-system/broom/releases/latest/download/SHA256SUMS
 sha256sum --ignore-missing -c SHA256SUMS   # must say: bootrom-mgmt: OK
 sudo chmod +x bootrom-mgmt
 sudo ./bootrom-mgmt install-service
@@ -168,4 +168,4 @@ errors.
 {% endfor %}
 
 Step by step: the [user guide](user-guide.md). Full manual:
-[github.com/morningstar-sudo/broom](https://github.com/morningstar-sudo/broom#readme)
+[github.com/semi-system/broom](https://github.com/semi-system/broom#readme)

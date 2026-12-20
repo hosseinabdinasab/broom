@@ -1156,7 +1156,7 @@ async fn page_js() -> impl IntoResponse {
             (header::CONTENT_TYPE, "text/javascript; charset=utf-8"),
             (header::CACHE_CONTROL, "no-cache"),
         ],
-        crate::assets::text("static/vm-console.js"),
+        crate::assets::text("static/js/vm-console.js"),
     )
 }
 

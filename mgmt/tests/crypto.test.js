@@ -1,4 +1,4 @@
-// node mgmt/tests/crypto.test.js — static/crypto.js (the browser side of sign-in) gives the keys and the sealed
+// node mgmt/tests/crypto.test.js — static/js/crypto.js (the browser side of sign-in) gives the keys and the sealed
 // password the server expects: the same vectors as tests/unit/pwproof.rs same_as_the_browser.
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm'), assert = require('assert');
@@ -9,7 +9,7 @@ const ctx = vm.createContext({
   TextEncoder,
   crypto: { getRandomValues: a => { a.set(Buffer.from(SALT, 'hex')); return a; } },
 });
-const src = fs.readFileSync(path.join(__dirname, '../static/crypto.js'), 'utf8');
+const src = fs.readFileSync(path.join(__dirname, '../static/js/crypto.js'), 'utf8');
 const { pwKeys, setupKey, sealPw, hexOf } = vm.runInContext(`${src}\n;({pwKeys, setupKey, sealPw, hexOf})`, ctx);
 
 const k = pwKeys('correct horse', Buffer.from('0123456789abcdef').toString('hex'), 1000);

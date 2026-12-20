@@ -1,52 +1,52 @@
 <section id="page-maintenance">
-  <div class="d-flex flex-wrap align-items-center gap-2 mb-4"><h1 class="h4 mb-0 me-auto">Maintenance</h1>
-    <a class="btn btn-sm btn-outline-secondary" href="https://broom.hainth.edu.vn/docs/diskless.html#maintenance" target="_blank" rel="noopener">Docs</a>
-    <button class="btn btn-sm btn-outline-secondary" data-click="loadMaint" title="Refresh" aria-label="Refresh"><svg class="ic" aria-hidden="true"><use href="/icons.svg#refresh"/></svg></button></div>
+  <div class="d-flex flex-wrap align-items-center gap-2 mb-4"><h1 class="h4 mb-0 me-auto" data-i18n="maintenance">Maintenance</h1>
+    <a class="btn btn-sm btn-outline-secondary" href="https://broom.hainth.edu.vn/docs/diskless.html#maintenance" target="_blank" rel="noopener" data-i18n="docs">Docs</a>
+    <button class="btn btn-sm btn-outline-secondary" data-click="loadMaint" title="Refresh" data-i18n-title="refresh" aria-label="Refresh" data-i18n-aria-label="refresh"><svg class="ic" aria-hidden="true"><use href="/icons.svg#refresh"/></svg></button></div>
   <div id="mt_sessions" aria-live="polite"></div>
   <div class="card card-body mb-3">
-    <h2 class="h6 text-uppercase text-body-secondary mb-3">Start a session</h2>
+    <h2 class="h6 text-uppercase text-body-secondary mb-3" data-i18n="start_a_session">Start a session</h2>
     <div class="row g-3">
       <fieldset class="col-md-6">
-        <legend class="form-label small text-body-secondary mb-1">Where</legend>
+        <legend class="form-label small text-body-secondary mb-1" data-i18n="where">Where</legend>
         <div class="form-check"><input class="form-check-input" type="radio" name="mt_where" id="mt_where_pc" value="pc" checked data-change="mtForm">
-          <label class="form-check-label" for="mt_where_pc"><b>A PC</b></label></div>
-        <div class="ms-4 mt-1 mb-2"><label class="visually-hidden" for="mt_pc">PC</label><select class="form-select form-select-sm w-auto" id="mt_pc" data-change="mtPcChanged"></select></div>
+          <label class="form-check-label" for="mt_where_pc"><b data-i18n="a_pc">A PC</b></label></div>
+        <div class="ms-4 mt-1 mb-2"><label class="visually-hidden" for="mt_pc" data-i18n="pc">PC</label><select class="form-select form-select-sm w-auto" id="mt_pc" data-change="mtPcChanged"></select></div>
         <div class="form-check"><input class="form-check-input" type="radio" name="mt_where" id="mt_where_vm" value="vm" data-change="mtForm">
-          <label class="form-check-label" for="mt_where_vm"><b>The VM on this server</b></label></div>
+          <label class="form-check-label" for="mt_where_vm"><b data-i18n="the_vm_on_this_server">The VM on this server</b></label></div>
         <div id="mt_vm_note" class="small ms-4"></div>
       </fieldset>
       <fieldset class="col-md-6">
-        <legend class="form-label small text-body-secondary mb-1">What to open for changes</legend>
+        <legend class="form-label small text-body-secondary mb-1" data-i18n="what_to_open_for_changes">What to open for changes</legend>
         <div class="d-flex flex-wrap gap-2 align-items-center">
           <div class="form-check mb-0" data-perm="maintain"><input class="form-check-input" type="checkbox" id="mt_win" data-change="mtForm">
-            <label class="form-check-label" for="mt_win"><b>Windows (C:)</b> of golden</label></div>
-          <span class="form-check-label" id="mt_golden_l">Golden</span>
+            <label class="form-check-label" for="mt_win"><b data-i18n="windows_c">Windows (C:)</b> <span data-i18n="of_golden">of golden</span></label></div>
+          <span class="form-check-label" id="mt_golden_l" data-i18n="golden">Golden</span>
           <select class="form-select form-select-sm w-auto" id="mt_golden" data-change="mtForm" aria-labelledby="mt_golden_l"></select>
         </div>
-        <div id="mt_games" class="d-flex flex-wrap gap-3 mt-2" role="group" aria-label="Games disks"></div>
+        <div id="mt_games" class="d-flex flex-wrap gap-3 mt-2" role="group" aria-label="Games disks" data-i18n-aria-label="games_disks"></div>
         <div class="form-text" id="mt_note"></div>
       </fieldset>
     </div>
     <div class="d-flex flex-wrap gap-2 align-items-center mt-3">
-      <button class="btn btn-primary" id="mt_start" data-click="mtStart">Start session</button>
+      <button class="btn btn-primary" id="mt_start" data-click="mtStart" data-i18n="start_session">Start session</button>
       <span id="mt_msg" class="msg"></span>
     </div>
   </div>
   <div class="card card-body mb-3" data-owner>
-    <h2 class="h6 text-uppercase text-body-secondary mb-3">Maintenance VM</h2>
-    <details><summary class="small text-body-secondary">Size: <span id="vm_size_txt"></span></summary>
+    <h2 class="h6 text-uppercase text-body-secondary mb-3" data-i18n="maintenance_vm">Maintenance VM</h2>
+    <details><summary class="small text-body-secondary"><span data-i18n="size_2">Size:</span> <span id="vm_size_txt"></span></summary>
       <div class="d-flex flex-wrap gap-2 align-items-end mt-2">
-        <div><label class="form-label small mb-1" for="vm_cpus">CPU threads</label><input class="form-control form-control-sm" id="vm_cpus" type="number" min="1" style="width:6rem"></div>
-        <div><label class="form-label small mb-1" for="vm_gb">Memory, GB</label><input class="form-control form-control-sm" id="vm_gb" type="number" min="2" style="width:6rem"></div>
-        <button class="btn btn-sm btn-outline-secondary" data-click="vmSize">Save</button>
+        <div><label class="form-label small mb-1" for="vm_cpus" data-i18n="cpu_threads">CPU threads</label><input class="form-control form-control-sm" id="vm_cpus" type="number" min="1" style="width:6rem"></div>
+        <div><label class="form-label small mb-1" for="vm_gb" data-i18n="memory_gb">Memory, GB</label><input class="form-control form-control-sm" id="vm_gb" type="number" min="2" style="width:6rem"></div>
+        <button class="btn btn-sm btn-outline-secondary" data-click="vmSize" data-i18n="save">Save</button>
         <span id="vm_msg" class="msg"></span>
         <span class="small text-body-secondary" id="vm_size_max"></span>
       </div></details>
   </div>
   <div class="card card-body mb-3">
-    <h2 class="h6 text-uppercase text-body-secondary mb-3">Last saved</h2>
+    <h2 class="h6 text-uppercase text-body-secondary mb-3" data-i18n="last_saved">Last saved</h2>
     <div class="table-responsive"><table class="table table-sm align-middle mb-0" id="mt_saved">
-      <thead><tr><th>When</th><th>What</th><th>Version</th><th title="what that version changed over the one before">Size</th></tr></thead>
+      <thead><tr><th data-i18n="when">When</th><th data-i18n="what">What</th><th data-i18n="version">Version</th><th title="what that version changed over the one before" data-i18n-title="what_that_version_changed_over_the_one_b" data-i18n="size">Size</th></tr></thead>
       <tbody></tbody></table></div>
   </div>
 </section>

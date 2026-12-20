@@ -20,8 +20,8 @@ Use a fixed directory: the binary keeps its database and images next to itself.
 
 ```bash
 sudo mkdir -p /opt/bootrom && cd /opt/bootrom
-sudo curl -fLO https://github.com/morningstar-sudo/broom/releases/latest/download/bootrom-mgmt
-sudo curl -fLO https://github.com/morningstar-sudo/broom/releases/latest/download/SHA256SUMS
+sudo curl -fLO https://github.com/semi-system/broom/releases/latest/download/bootrom-mgmt
+sudo curl -fLO https://github.com/semi-system/broom/releases/latest/download/SHA256SUMS
 sha256sum --ignore-missing -c SHA256SUMS
 sudo chmod +x bootrom-mgmt
 sudo ./bootrom-mgmt install-service

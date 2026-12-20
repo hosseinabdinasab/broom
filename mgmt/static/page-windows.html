@@ -1,34 +1,34 @@
 <section id="page-windows">
-  <div class="d-flex flex-wrap align-items-center gap-2 mb-4"><h1 class="h4 mb-0 me-auto">Windows</h1>
-    <a class="btn btn-sm btn-outline-secondary" href="https://broom.hainth.edu.vn/docs/windows.html" target="_blank" rel="noopener">Docs</a></div>
+  <div class="d-flex flex-wrap align-items-center gap-2 mb-4"><h1 class="h4 mb-0 me-auto" data-i18n="windows">Windows</h1>
+    <a class="btn btn-sm btn-outline-secondary" href="https://broom.hainth.edu.vn/docs/windows.html" target="_blank" rel="noopener" data-i18n="docs">Docs</a></div>
   <div class="row g-3 mb-3">
   <div class="col-lg-6"><div class="card card-body h-100">
-    <h2 class="h6 text-uppercase text-body-secondary mb-3">Guest user</h2>
+    <h2 class="h6 text-uppercase text-body-secondary mb-3" data-i18n="guest_user">Guest user</h2>
     <div class="d-flex flex-wrap gap-2 align-items-end">
-      <div><label class="form-label small mb-1" for="cafe_user">Guest user</label><input class="form-control form-control-sm" id="cafe_user" size="10"></div>
-      <div><label class="form-label small mb-1" for="cafe_password">Password</label><input class="form-control form-control-sm" id="cafe_password" type="password" size="10" placeholder="(unchanged)"></div>
-      <button class="btn btn-sm btn-primary" data-click="saveCafe">Save</button>
+      <div><label class="form-label small mb-1" for="cafe_user" data-i18n="guest_user">Guest user</label><input class="form-control form-control-sm" id="cafe_user" size="10"></div>
+      <div><label class="form-label small mb-1" for="cafe_password" data-i18n="password">Password</label><input class="form-control form-control-sm" id="cafe_password" type="password" size="10" placeholder="(unchanged)"></div>
+      <button class="btn btn-sm btn-primary" data-click="saveCafe" data-i18n="save">Save</button>
       <span id="cafe_msg" class="msg align-self-center"></span>
     </div>
   </div></div>
   <div class="col-lg-6"><div class="card card-body h-100">
-    <h2 class="h6 text-uppercase text-body-secondary mb-3">Golden downloads at once</h2>
+    <h2 class="h6 text-uppercase text-body-secondary mb-3" data-i18n="golden_downloads_at_once">Golden downloads at once</h2>
     <div class="d-flex flex-wrap gap-2 align-items-center">
-      <select class="form-select form-select-sm w-auto" id="gs_mode" data-change="gsMode"><option value="auto">Auto</option><option value="manual">Manual</option></select>
-      <input class="form-control form-control-sm" id="gs_n" type="number" min="0" max="256" style="width:90px" aria-label="Downloads at once (0 = no queue)">
-      <button class="btn btn-sm btn-outline-primary" data-click="setGoldenStreams">Save</button> <span id="gs_msg" class="msg"></span>
+      <select class="form-select form-select-sm w-auto" id="gs_mode" data-change="gsMode"><option value="auto" data-i18n="auto">Auto</option><option value="manual" data-i18n="manual">Manual</option></select>
+      <input class="form-control form-control-sm" id="gs_n" type="number" min="0" max="256" style="width:90px" aria-label="Downloads at once (0 = no queue)" data-i18n-aria-label="downloads_at_once_0_no_queue">
+      <button class="btn btn-sm btn-outline-primary" data-click="setGoldenStreams" data-i18n="save">Save</button> <span id="gs_msg" class="msg"></span>
     </div>
     <div class="small text-body-secondary mt-2" id="gs_info"></div>
   </div></div>
   </div>
   <div class="card card-body mb-3">
-    <h2 class="h6 text-uppercase text-body-secondary mb-3">SSD room</h2>
+    <h2 class="h6 text-uppercase text-body-secondary mb-3" data-i18n="ssd_room">SSD room</h2>
     <div class="d-flex flex-wrap gap-3 align-items-end">
-      <div><label class="form-label small mb-1" for="ssd_room">Keep free per session</label><div class="input-group input-group-sm"><input class="form-control" id="ssd_room" type="number" min="5" style="width:80px"><span class="input-group-text">GB</span></div></div>
-      <div><label class="form-label small mb-1" for="ssd_warn">Warn the guest below</label><div class="input-group input-group-sm"><input class="form-control" id="ssd_warn" type="number" min="1" style="width:80px"><span class="input-group-text">GB</span></div></div>
-      <div><label class="form-label small mb-1" for="ssd_reboot">Restart below</label><div class="input-group input-group-sm"><input class="form-control" id="ssd_reboot" type="number" min="1" style="width:80px"><span class="input-group-text">GB</span></div></div>
-      <div><label class="form-label small mb-1" for="ssd_pagefile">Pagefile</label><div class="input-group input-group-sm"><input class="form-control" id="ssd_pagefile" type="number" min="0" max="64" style="width:80px"><span class="input-group-text">GB</span></div></div>
-      <button class="btn btn-sm btn-outline-primary" data-click="setSsd">Save</button> <span id="ssd_msg" class="msg align-self-center"></span>
+      <div><label class="form-label small mb-1" for="ssd_room" data-i18n="keep_free_per_session">Keep free per session</label><div class="input-group input-group-sm"><input class="form-control" id="ssd_room" type="number" min="5" style="width:80px"><span class="input-group-text" data-i18n="gb">GB</span></div></div>
+      <div><label class="form-label small mb-1" for="ssd_warn" data-i18n="warn_the_guest_below">Warn the guest below</label><div class="input-group input-group-sm"><input class="form-control" id="ssd_warn" type="number" min="1" style="width:80px"><span class="input-group-text" data-i18n="gb">GB</span></div></div>
+      <div><label class="form-label small mb-1" for="ssd_reboot" data-i18n="restart_below">Restart below</label><div class="input-group input-group-sm"><input class="form-control" id="ssd_reboot" type="number" min="1" style="width:80px"><span class="input-group-text" data-i18n="gb">GB</span></div></div>
+      <div><label class="form-label small mb-1" for="ssd_pagefile" data-i18n="pagefile">Pagefile</label><div class="input-group input-group-sm"><input class="form-control" id="ssd_pagefile" type="number" min="0" max="64" style="width:80px"><span class="input-group-text" data-i18n="gb">GB</span></div></div>
+      <button class="btn btn-sm btn-outline-primary" data-click="setSsd" data-i18n="save">Save</button> <span id="ssd_msg" class="msg align-self-center"></span>
     </div>
   </div>
 </section>

@@ -3,10 +3,7 @@ use super::*;
 /// A zip at `p` of every listed asset, plus `extra` entries.
 fn zip_of(p: &std::path::Path, extra: &[(&str, &[u8])]) -> HashMap<String, &'static [u8]> {
     let mut z = zip::ZipWriter::new(std::fs::File::create(p).unwrap());
-    let all = NAMES
-        .iter()
-        .map(|n| (*n, bytes(n)))
-        .chain(extra.iter().copied());
+    let all = names().map(|n| (n, bytes(n))).chain(extra.iter().copied());
     for (n, b) in all {
         z.start_file(n, zip::write::SimpleFileOptions::default())
             .unwrap();

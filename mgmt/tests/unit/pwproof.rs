@@ -1,6 +1,6 @@
 use super::*;
 
-/// PBKDF2-HMAC-SHA256 against RFC 7914 §11 (also what static/crypto.js must give).
+/// PBKDF2-HMAC-SHA256 against RFC 7914 §11 (also what static/js/crypto.js must give).
 #[test]
 fn pbkdf2_vector() {
     let mut k = [0u8; 64];
@@ -65,7 +65,7 @@ fn handshake_and_sealing() {
     assert!(open(&sk, "staff1", &t2).is_none(), "tampered");
 }
 
-/// static/crypto.js gives the same keys and seals (its values pinned here; tests/crypto.test.js checks crypto.js gives
+/// static/js/crypto.js gives the same keys and seals (its values pinned here; tests/crypto.test.js checks crypto.js gives
 /// these very values): the browser and the server agree.
 #[test]
 fn same_as_the_browser() {

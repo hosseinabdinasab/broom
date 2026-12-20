@@ -350,7 +350,7 @@ fn escaped(e: &str) -> bool {
 
 #[test]
 fn ui_templates_escape_their_values() {
-    let src = std::str::from_utf8(super::bytes("static/app.js")).unwrap();
+    let src = std::str::from_utf8(super::bytes("static/js/app.js")).unwrap();
     let mut bad = Vec::new();
     for (lit, exprs) in templates(src) {
         if !(lit.contains('<') || lit.contains("=\"")) {
@@ -387,4 +387,88 @@ fn scanner_sees_templates() {
             && !escaped("m.hostname")
     );
     assert!(!escaped("x.name.toUpperCase()") && !escaped("a?b:'-'"));
+}
+
+/// i18n: every key the pages name has its English text, and every translation covers exactly those keys.
+#[test]
+fn translations_match_the_keys() {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("static");
+    let dict = |lang: &str| -> std::collections::BTreeMap<String, String> {
+        let p = dir.join(format!("i18n/{lang}.json"));
+        serde_json::from_str(&std::fs::read_to_string(&p).unwrap_or_else(|e| panic!("{lang}: {e}")))
+            .unwrap_or_else(|e| panic!("{lang}: {e}"))
+    };
+    let en = dict("en");
+    let mut used = std::collections::BTreeSet::new();
+    for f in std::fs::read_dir(&dir).unwrap() {
+        let p = f.unwrap().path();
+        if p.extension().is_none_or(|e| e != "html") {
+            continue;
+        }
+        let html = std::fs::read_to_string(&p).unwrap();
+        for part in html.split("data-i18n").skip(1) {
+            // data-i18n="key" or data-i18n-title="key"
+            if let Some(key) = part.split('"').nth(1) {
+                assert!(
+                    en.contains_key(key),
+                    "{}: no English text for {key:?}",
+                    p.display()
+                );
+                used.insert(key.to_string());
+            }
+        }
+    }
+    for script in ["static/js/app.js", "static/js/login.js"] {
+        let js = String::from_utf8_lossy(crate::assets::bytes(script)).into_owned();
+        for part in js.split("t('").skip(1) {
+            // t('key', 'english') — not split(',') and friends
+            if let Some((key, rest)) = part.split_once('\'')
+                && rest.starts_with(',')
+                && en.contains_key(key)
+            {
+                used.insert(key.to_string());
+            }
+        }
+    }
+    assert!(used.len() > 200, "only {} keys used", used.len());
+    let keys = |d: &std::collections::BTreeMap<String, String>| {
+        d.keys()
+            .filter(|k| *k != "_name")
+            .cloned()
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        keys(&en),
+        used.iter().cloned().collect::<Vec<_>>(),
+        "en.json has unused keys"
+    );
+    // Every other file of the folder is a translation: its own name, and no key the pages do not use.
+    for f in std::fs::read_dir(dir.join("i18n")).unwrap() {
+        let lang = f
+            .unwrap()
+            .path()
+            .file_stem()
+            .unwrap()
+            .to_string_lossy()
+            .into_owned();
+        let d = dict(&lang);
+        assert!(
+            d.get("_name").is_some_and(|n| !n.is_empty()),
+            "{lang}.json has no _name"
+        );
+        for k in d.keys().filter(|k| *k != "_name") {
+            assert!(used.contains(k), "{lang}.json: unknown key {k:?}");
+        }
+        assert!(
+            crate::assets::has(&format!("static/i18n/{lang}.json")),
+            "{lang}.json is not shipped"
+        );
+    }
+}
+
+#[test]
+fn languages_are_listed_from_the_folder() {
+    let l = crate::assets::languages();
+    assert_eq!(l.get("en").map(String::as_str), Some("English"));
+    assert_eq!(l.get("vi").map(String::as_str), Some("Tiếng Việt"));
 }

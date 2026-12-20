@@ -537,6 +537,8 @@ pub(crate) fn is_public(method: &axum::http::Method, path: &str) -> bool {
     method == Method::GET
         && (path == "/login"
             || path == "/login.js"
+            || path == "/i18n.js"
+            || path.starts_with("/i18n/")
             || path == "/net-confirm"
             || path == "/net-confirm.js"
             || path == "/crypto.js"

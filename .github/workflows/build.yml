@@ -161,7 +161,7 @@ jobs:
         working-directory: mgmt
         run: cargo fmt --check
 
-      # The browser side of sign-in (static/crypto.js) against the vectors the server's tests pin (pwproof.rs).
+      # The browser side of sign-in (static/js/crypto.js) against the vectors the server's tests pin (pwproof.rs).
       - name: crypto.js
         run: node mgmt/tests/crypto.test.js
 
@@ -336,7 +336,7 @@ jobs:
           if-no-files-found: error
 
       # Build provenance (SLSA) for every release file, signed by this workflow: a server checks a download with
-      # `gh attestation verify bootrom-mgmt --repo morningstar-sudo/broom` (README → Quick start).
+      # `gh attestation verify bootrom-mgmt --repo semi-system/broom` (README → Quick start).
       - name: Attest
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: actions/attest-build-provenance@v2

@@ -1,49 +1,49 @@
 <section id="page-machines">
-  <div class="d-flex flex-wrap align-items-center gap-2 mb-4"><h1 class="h4 mb-0 me-auto">Machines</h1>
-    <a class="btn btn-sm btn-outline-secondary" href="https://broom.hainth.edu.vn/docs/machines.html#machines" target="_blank" rel="noopener">Docs</a>
-    <button class="btn btn-sm btn-outline-secondary" data-click="loadStatus" title="Refresh" aria-label="Refresh"><svg class="ic" aria-hidden="true"><use href="/icons.svg#refresh"/></svg></button></div>
+  <div class="d-flex flex-wrap align-items-center gap-2 mb-4"><h1 class="h4 mb-0 me-auto" data-i18n="machines">Machines</h1>
+    <a class="btn btn-sm btn-outline-secondary" href="https://broom.hainth.edu.vn/docs/machines.html#machines" target="_blank" rel="noopener" data-i18n="docs">Docs</a>
+    <button class="btn btn-sm btn-outline-secondary" data-click="loadStatus" title="Refresh" data-i18n-title="refresh" aria-label="Refresh" data-i18n-aria-label="refresh"><svg class="ic" aria-hidden="true"><use href="/icons.svg#refresh"/></svg></button></div>
   <div class="row g-3 mb-3">
   <div class="col-xl-7"><div class="card card-body h-100">
-    <h2 class="h6 text-uppercase text-body-secondary mb-3">Power</h2>
+    <h2 class="h6 text-uppercase text-body-secondary mb-3" data-i18n="power">Power</h2>
     <div class="d-flex flex-wrap gap-2 align-items-center">
-      <span id="m_sel" class="msg">0 selected</span>
-      <button class="btn btn-sm btn-outline-secondary" data-perm="wake" data-click="mPower" data-args='["on"]' title="Wake-on-LAN (it must be on in the PC's firmware)">Turn on</button>
-      <button class="btn btn-sm btn-outline-warning" data-perm="power" data-click="mPower" data-args='["restart"]' title="Through the PC's Broom agent: a countdown and your message on its screen">Restart</button>
-      <button class="btn btn-sm btn-outline-danger" data-perm="power" data-click="mPower" data-args='["shutdown"]' title="Through the PC's Broom agent: a countdown and your message on its screen">Shut down</button>
-      <button class="btn btn-sm btn-outline-secondary" data-perm="power" data-click="mPower" data-args='["cancel"]' title="Stop a restart / shutdown still counting down">Cancel</button>
-      <label class="visually-hidden" for="m_delay">Countdown</label>
-      <select class="form-select form-select-sm w-auto" id="m_delay" title="Countdown on the PC before a restart / shutdown">
-        <option value="0">now</option><option value="30" selected>in 30 s</option><option value="60">in 1 min</option><option value="300">in 5 min</option>
+      <span id="m_sel" class="msg" data-i18n="0_selected">0 selected</span>
+      <button class="btn btn-sm btn-outline-secondary" data-perm="wake" data-click="mPower" data-args='["on"]' title="Wake-on-LAN (it must be on in the PC's firmware)" data-i18n-title="wake_on_lan_it_must_be_on_in_the_pc_s_fi" data-i18n="turn_on">Turn on</button>
+      <button class="btn btn-sm btn-outline-warning" data-perm="power" data-click="mPower" data-args='["restart"]' title="Through the PC's Broom agent: a countdown and your message on its screen" data-i18n-title="through_the_pc_s_broom_agent_a_countdown" data-i18n="restart">Restart</button>
+      <button class="btn btn-sm btn-outline-danger" data-perm="power" data-click="mPower" data-args='["shutdown"]' title="Through the PC's Broom agent: a countdown and your message on its screen" data-i18n-title="through_the_pc_s_broom_agent_a_countdown" data-i18n="shut_down">Shut down</button>
+      <button class="btn btn-sm btn-outline-secondary" data-perm="power" data-click="mPower" data-args='["cancel"]' title="Stop a restart / shutdown still counting down" data-i18n-title="stop_a_restart_shutdown_still_counting_d" data-i18n="cancel">Cancel</button>
+      <label class="visually-hidden" for="m_delay" data-i18n="countdown">Countdown</label>
+      <select class="form-select form-select-sm w-auto" id="m_delay" title="Countdown on the PC before a restart / shutdown" data-i18n-title="countdown_on_the_pc_before_a_restart_shu">
+        <option value="0" data-i18n="now">now</option><option value="30" selected data-i18n="in_30_s">in 30 s</option><option value="60" data-i18n="in_1_min">in 1 min</option><option value="300" data-i18n="in_5_min">in 5 min</option>
       </select>
-      <label class="visually-hidden" for="m_pmsg">Message</label>
-      <input class="form-control form-control-sm" style="max-width:22rem" id="m_pmsg" maxlength="200" placeholder="message on the PC's screen (optional)">
+      <label class="visually-hidden" for="m_pmsg" data-i18n="message">Message</label>
+      <input class="form-control form-control-sm" style="max-width:22rem" id="m_pmsg" maxlength="200" placeholder="message on the PC's screen (optional)" data-i18n-placeholder="message_on_the_pc_s_screen_optional">
       <span id="m_pres" class="msg"></span>
     </div>
   </div></div>
   <div class="col-xl-5" data-owner><div class="card card-body h-100">
-    <h2 class="h6 text-uppercase text-body-secondary mb-3">Display</h2>
+    <h2 class="h6 text-uppercase text-body-secondary mb-3" data-i18n="display">Display</h2>
     <div class="d-flex flex-wrap gap-2 align-items-center">
-      <label class="visually-hidden" for="m_dres">Resolution</label>
-      <select class="form-select form-select-sm w-auto" id="m_dres" data-change="mDispRes" title="The resolutions these machines' monitors offer (their Broom agents' hardware lists)"></select>
-      <label class="visually-hidden" for="m_dhz">Refresh rate</label>
-      <select class="form-select form-select-sm w-auto" id="m_dhz" title="The refresh rates offered at that resolution"></select>
-      <button class="btn btn-sm btn-outline-secondary" data-click="mDisplay" data-args='["sel"]' title="Each selected machine's own setting">Set for selected</button>
-      <label class="visually-hidden" for="m_dgrp">Group</label>
+      <label class="visually-hidden" for="m_dres" data-i18n="resolution">Resolution</label>
+      <select class="form-select form-select-sm w-auto" id="m_dres" data-change="mDispRes" title="The resolutions these machines' monitors offer (their Broom agents' hardware lists)" data-i18n-title="the_resolutions_these_machines_monitors"></select>
+      <label class="visually-hidden" for="m_dhz" data-i18n="refresh_rate">Refresh rate</label>
+      <select class="form-select form-select-sm w-auto" id="m_dhz" title="The refresh rates offered at that resolution" data-i18n-title="the_refresh_rates_offered_at_that_resolu"></select>
+      <button class="btn btn-sm btn-outline-secondary" data-click="mDisplay" data-args='["sel"]' title="Each selected machine's own setting" data-i18n-title="each_selected_machine_s_own_setting" data-i18n="set_for_selected">Set for selected</button>
+      <label class="visually-hidden" for="m_dgrp" data-i18n="group">Group</label>
       <select class="form-select form-select-sm w-auto" id="m_dgrp"></select>
-      <button class="btn btn-sm btn-outline-secondary" data-click="mDisplay" data-args='["grp"]' title="Every machine of the group without its own setting, new ones too">Set for group</button>
+      <button class="btn btn-sm btn-outline-secondary" data-click="mDisplay" data-args='["grp"]' title="Every machine of the group without its own setting, new ones too" data-i18n-title="every_machine_of_the_group_without_its_o" data-i18n="set_for_group">Set for group</button>
     </div>
   </div></div>
   </div>
   <div class="card card-body mb-3">
-    <h2 class="h6 text-uppercase text-body-secondary mb-3">Machine list</h2>
+    <h2 class="h6 text-uppercase text-body-secondary mb-3" data-i18n="machine_list">Machine list</h2>
     <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
-      <button class="btn btn-sm btn-outline-secondary" data-click="clearMFilters">Clear filters</button>
-      <a class="btn btn-sm btn-outline-secondary" data-owner href="/api/machines/inventory.csv" download title="Every machine's hardware list, one row each">Hardware CSV</a>
+      <button class="btn btn-sm btn-outline-secondary" data-click="clearMFilters" data-i18n="clear_filters">Clear filters</button>
+      <a class="btn btn-sm btn-outline-secondary" data-owner href="/api/machines/inventory.csv" download title="Every machine's hardware list, one row each" data-i18n-title="every_machine_s_hardware_list_one_row_ea" data-i18n="hardware_csv">Hardware CSV</a>
       <span class="flex-grow-1"></span>
       <span id="m_count" class="msg"></span>
     </div>
     <div class="table-responsive"><table class="table table-sm table-hover align-middle" id="machines">
-      <thead><tr><th><input type="checkbox" class="form-check-input" id="m_selall" data-change="mSelAll" title="Select every registered machine the filters show (all pages)" aria-label="Select all"></th><th>Hostname</th><th title="free-text group — driver packages can target a group (Drivers page)">Group</th><th>IP</th><th>MAC</th><th>Status</th><th title="Windows license key: armed = handed out once at the next base build; sent = installed (hover: activation result)">License</th><th></th></tr>
+      <thead><tr><th><input type="checkbox" class="form-check-input" id="m_selall" data-change="mSelAll" title="Select every registered machine the filters show (all pages)" data-i18n-title="select_every_registered_machine_the_filt" aria-label="Select all" data-i18n-aria-label="select_all"></th><th data-i18n="hostname">Hostname</th><th title="free-text group — driver packages can target a group (Drivers page)" data-i18n-title="free_text_group_driver_packages_can_targ" data-i18n="group">Group</th><th>IP</th><th>MAC</th><th data-i18n="status">Status</th><th title="Windows license key: armed = handed out once at the next base build; sent = installed (hover: activation result)" data-i18n-title="windows_license_key_armed_handed_out_onc" data-i18n="license">License</th><th></th></tr>
         <!-- One filter per column (filteredMachines in app.js). -->
         <tr class="filters" data-input="mFilter">
           <th></th>
@@ -51,18 +51,18 @@
           <th><input class="form-control form-control-sm" id="mf_grp" placeholder="group"></th>
           <th><input class="form-control form-control-sm" id="mf_ip" placeholder="IP"></th>
           <th><input class="form-control form-control-sm" id="mf_mac" placeholder="MAC"></th>
-          <th><select class="form-select form-select-sm" id="mf_state"><option value="">all</option><option value="on">ON</option><option value="off">OFF</option></select></th>
-          <th><select class="form-select form-select-sm" id="mf_lic"><option value="">all</option><option value="none">no key</option><option value="armed">armed</option><option value="sent">sent</option><option value="error">error</option></select></th>
-          <th><select class="form-select form-select-sm" id="mf_reg"><option value="">all</option><option value="registered">registered</option><option value="new">new</option></select></th>
+          <th><select class="form-select form-select-sm" id="mf_state"><option value="" data-i18n="all">all</option><option value="on" data-i18n="on">ON</option><option value="off" data-i18n="off">OFF</option></select></th>
+          <th><select class="form-select form-select-sm" id="mf_lic"><option value="" data-i18n="all">all</option><option value="none" data-i18n="no_key">no key</option><option value="armed" data-i18n="armed">armed</option><option value="sent" data-i18n="sent">sent</option><option value="error" data-i18n="error">error</option></select></th>
+          <th><select class="form-select form-select-sm" id="mf_reg"><option value="" data-i18n="all">all</option><option value="registered" data-i18n="registered">registered</option><option value="new" data-i18n="new">new</option></select></th>
         </tr></thead>
       <tbody></tbody></table></div>
     <div class="d-flex flex-wrap gap-2 align-items-center justify-content-end mt-2">
-      <button class="btn btn-sm btn-outline-secondary" data-click="mPrev"><svg class="ic" aria-hidden="true"><use href="/icons.svg#prev"/></svg> Prev</button>
+      <button class="btn btn-sm btn-outline-secondary" data-click="mPrev"><svg class="ic" aria-hidden="true"><use href="/icons.svg#prev"/></svg> <span data-i18n="prev">Prev</span></button>
       <span id="m_page" class="msg"></span>
-      <button class="btn btn-sm btn-outline-secondary" data-click="mNext">Next <svg class="ic" aria-hidden="true"><use href="/icons.svg#next"/></svg></button>
-      <label class="visually-hidden" for="m_psize">Rows per page</label>
-      <select class="form-select form-select-sm w-auto" id="m_psize" data-change="mPageSize" title="Rows per page">
-        <option value="15">15 / page</option><option value="50">50 / page</option><option value="100">100 / page</option><option value="0">All</option>
+      <button class="btn btn-sm btn-outline-secondary" data-click="mNext"><span data-i18n="next">Next</span> <svg class="ic" aria-hidden="true"><use href="/icons.svg#next"/></svg></button>
+      <label class="visually-hidden" for="m_psize" data-i18n="rows_per_page">Rows per page</label>
+      <select class="form-select form-select-sm w-auto" id="m_psize" data-change="mPageSize" title="Rows per page" data-i18n-title="rows_per_page">
+        <option value="15" data-i18n="15_page">15 / page</option><option value="50" data-i18n="50_page">50 / page</option><option value="100" data-i18n="100_page">100 / page</option><option value="0" data-i18n="all_2">All</option>
       </select>
     </div>
   </div>

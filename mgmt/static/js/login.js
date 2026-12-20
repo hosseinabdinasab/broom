@@ -9,12 +9,13 @@ function fail(t){const m=$('msg');m.innerHTML='<svg class="ic" role="img" aria-l
 // First run (no admin password yet) → switch to "set a password" mode. Also skip the page if already signed in.
 (async()=>{
   try{
+    await i18nReady;
     const s=await(await fetch('/api/auth/status')).json();
     if(s.authed){location.replace('/');return;}
     if(!s.configured){
       setup=true;
-      $('title').textContent='Create the owner account';
-      $('hint').textContent='First run — enter the setup token printed in the server log (journalctl -u bootrom-mgmt, or the terminal running it), then choose the owner account name and its password (min 8 characters).';
+      $('title').textContent=_t('create_owner','Create the owner account');
+      $('hint').textContent=_t('first_run_hint','First run — enter the setup token printed in the server log (journalctl -u bootrom-mgmt, or the terminal running it), then choose the owner account name and its password (min 8 characters).');
       $('pw').autocomplete='new-password';$('pw2').hidden=false;$('tok').hidden=false;$('tok').focus();
     }
   }catch(e){/* offline — let the submit surface the error */}
@@ -23,11 +24,11 @@ $('f').onsubmit=async e=>{
   e.preventDefault();
   const pw=$('pw').value, msg=$('msg');
   if(setup){
-    if(pw.length<8){msg.textContent='at least 8 characters';return;}
-    if(pw!==$('pw2').value){msg.textContent='passwords do not match';return;}
-    if(!$('tok').value.trim()){msg.textContent='enter the setup token';return;}
+    if(pw.length<8){msg.textContent=_t('password_short','at least 8 characters');return;}
+    if(pw!==$('pw2').value){msg.textContent=_t('password_mismatch','passwords do not match');return;}
+    if(!$('tok').value.trim()){msg.textContent=_t('enter_token','enter the setup token');return;}
   }
-  $('go').disabled=true;msg.textContent=setup?'creating the account…':'signing in…';
+  $('go').disabled=true;msg.textContent=setup?_t('creating_account','creating the account…'):_t('signing_in','signing in…');
   // Neither the password nor the setup token is sent (crypto.js): setup sends the password's verifier sealed with the
   // token, signing in is the handshake.
   const user=$('user').value.trim().toLowerCase()||'admin';

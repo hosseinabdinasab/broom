@@ -14,19 +14,40 @@ macro_rules! assets {
         const EMBEDDED: &[&[u8]] = &[$(include_bytes!(concat!("../", $p))),*];
     };
 }
+// static/js/app.js (from static/js/) and the translations (static/i18n/*.json), listed by build.rs: BUILT_NAMES and, in a
+// local build, BUILT_EMBEDDED.
+include!(concat!(env!("OUT_DIR"), "/built.rs"));
+
+/// Every asset's name.
+fn names() -> impl Iterator<Item = &'static str> {
+    NAMES.iter().chain(BUILT_NAMES).copied()
+}
+
+/// Language code → the language's own name ("_name" of its file).
+pub fn languages() -> std::collections::BTreeMap<String, String> {
+    BUILT_NAMES
+        .iter()
+        .filter_map(|f| {
+            let code = f.strip_prefix("static/i18n/")?.strip_suffix(".json")?;
+            let dict: serde_json::Value = serde_json::from_slice(bytes(f)).ok()?;
+            Some((code.to_string(), dict["_name"].as_str()?.to_string()))
+        })
+        .collect()
+}
+
 assets!(
     "static/index.html",
     "static/login.html",
-    "static/login.js",
+    "static/js/login.js",
+    "static/js/i18n.js",
     "static/net-confirm.html",
-    "static/net-confirm.js",
-    "static/crypto.js",
-    "static/app.js",
-    "static/app.css",
-    "static/bootstrap.min.css",
-    "static/bootstrap.bundle.min.js",
-    "static/chart.umd.min.js",
-    "static/icons.svg",
+    "static/js/net-confirm.js",
+    "static/js/crypto.js",
+    "static/css/app.css",
+    "static/css/bootstrap.min.css",
+    "static/js/bootstrap.bundle.min.js",
+    "static/js/chart.umd.min.js",
+    "static/assets/icons.svg",
     "static/page-machines.html",
     "static/page-images.html",
     "static/page-network.html",
@@ -68,7 +89,7 @@ assets!(
     "scripts/broom-vnc.cs",
     // The maintenance VM (vmmaint.rs): its page, and noVNC 1.7.0 (static/novnc/README.broom.md: MPL-2.0 / MIT).
     "static/vm-console.html",
-    "static/vm-console.js",
+    "static/js/vm-console.js",
     "static/novnc/core/base64.js",
     "static/novnc/core/crypto/aes.js",
     "static/novnc/core/crypto/bigint.js",
@@ -196,6 +217,10 @@ pub fn bytes(name: &str) -> &'static [u8] {
     if let Some(i) = NAMES.iter().position(|n| *n == name) {
         return EMBEDDED[i];
     }
+    #[cfg(not(feature = "external-assets"))]
+    if let Some(i) = BUILT_NAMES.iter().position(|n| *n == name) {
+        return BUILT_EMBEDDED[i];
+    }
     LOADED
         .get()
         .and_then(|m| m.get(name).copied())
@@ -204,7 +229,7 @@ pub fn bytes(name: &str) -> &'static [u8] {
 
 /// `name` is one of the assets.
 pub fn has(name: &str) -> bool {
-    NAMES.contains(&name)
+    names().any(|n| n == name)
 }
 
 /// A text asset (UTF-8 by construction: they are this repo's own files).
@@ -271,7 +296,7 @@ fn unzip(data: &[u8]) -> Result<HashMap<String, &'static [u8]>, String> {
     let mut z = zip::ZipArchive::new(std::io::Cursor::new(data))
         .map_err(|e| format!("broom-assets.zip: {e}"))?;
     let mut map = HashMap::new();
-    for name in NAMES {
+    for name in names() {
         let mut f = z
             .by_name(name)
             .map_err(|_| format!("broom-assets.zip has no {name} (another release?)"))?;
@@ -312,8 +337,8 @@ pub fn pack(args: &[String]) -> ! {
         let mut z = zip::ZipWriter::new(f);
         let opt = zip::write::SimpleFileOptions::default()
             .compression_method(zip::CompressionMethod::Deflated);
-        for name in NAMES {
-            z.start_file(*name, opt).map_err(|e| e.to_string())?;
+        for name in names() {
+            z.start_file(name, opt).map_err(|e| e.to_string())?;
             std::io::Write::write_all(&mut z, bytes(name)).map_err(|e| e.to_string())?;
         }
         z.finish().map_err(|e| e.to_string())?;

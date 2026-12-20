@@ -1,0 +1,10 @@
+# Web admin files
+
+- `*.html` — the pages
+- `js/` — scripts; `js/app/` = the app, one file per page, joined into `/app.js` at build time (name order)
+- `css/` — stylesheets
+- `assets/` — images and other files
+- `i18n/` — one JSON file per language
+- `novnc/` — vendored noVNC
+
+The browser URLs stay flat (`/app.js`, `/app.css`, `/icons.svg`).

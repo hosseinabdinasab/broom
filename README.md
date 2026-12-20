@@ -2,8 +2,8 @@
 
 # Broom — open-source diskless boot server for Windows 11 & Linux
 
-[![Release](https://img.shields.io/github/v/release/morningstar-sudo/broom)](https://github.com/morningstar-sudo/broom/releases/latest)
-[![License](https://img.shields.io/github/license/morningstar-sudo/broom)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/semi-system/broom)](https://github.com/semi-system/broom/releases/latest)
+[![License](https://img.shields.io/github/license/semi-system/broom)](LICENSE)
 
 Network-boot a room of PCs from **one golden image**: every reboot comes up clean. One static Rust binary on any
 Linux server, with DHCP, TFTP, iSCSI and the web admin built in. Made for internet cafés, gaming centers and school
@@ -119,8 +119,8 @@ starts the service and prints the setup token. Run it again later to update (the
 
 ```bash
 sudo mkdir -p /opt/bootrom && cd /opt/bootrom
-sudo curl -fLO https://github.com/morningstar-sudo/broom/releases/latest/download/bootrom-mgmt
-sudo curl -fLO https://github.com/morningstar-sudo/broom/releases/latest/download/SHA256SUMS
+sudo curl -fLO https://github.com/semi-system/broom/releases/latest/download/bootrom-mgmt
+sudo curl -fLO https://github.com/semi-system/broom/releases/latest/download/SHA256SUMS
 sha256sum --ignore-missing -c SHA256SUMS   # must say: bootrom-mgmt: OK
 sudo chmod +x bootrom-mgmt
 sudo ./bootrom-mgmt install-service      # systemd unit; flags after it (e.g. --port 8080) go into the unit
@@ -131,7 +131,7 @@ A fixed server address: `sudo ./bootrom-mgmt set-ip --iface ens18 --ip 10.0.0.5/
 address** on the web); not confirmed in time, it is rolled back ([documentation](https://broom.hainth.edu.vn/docs/server.html#address)).
 
 **Who built it:** the checksum only proves the download is whole. Every release file also carries a signed build
-provenance (GitHub artifact attestation, Sigstore): `gh attestation verify bootrom-mgmt --repo morningstar-sudo/broom`
+provenance (GitHub artifact attestation, Sigstore): `gh attestation verify bootrom-mgmt --repo semi-system/broom`
 (GitHub CLI, on any machine) checks that it was built by this repository's CI from a commit of `main`.
 
 The first start detects the network and downloads the release's `broom-assets.zip` (web UI, iPXE, scripts); the first

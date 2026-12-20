@@ -1,28 +1,28 @@
 <section id="page-groups">
-  <div class="d-flex flex-wrap align-items-center gap-2 mb-4"><h1 class="h4 mb-0 me-auto">Groups</h1>
-    <a class="btn btn-sm btn-outline-secondary" href="https://broom.hainth.edu.vn/docs/machines.html#groups" target="_blank" rel="noopener">Docs</a>
-    <button class="btn btn-sm btn-outline-secondary" data-click="loadGroups" title="Refresh" aria-label="Refresh"><svg class="ic" aria-hidden="true"><use href="/icons.svg#refresh"/></svg></button></div>
+  <div class="d-flex flex-wrap align-items-center gap-2 mb-4"><h1 class="h4 mb-0 me-auto" data-i18n="groups">Groups</h1>
+    <a class="btn btn-sm btn-outline-secondary" href="https://broom.hainth.edu.vn/docs/machines.html#groups" target="_blank" rel="noopener" data-i18n="docs">Docs</a>
+    <button class="btn btn-sm btn-outline-secondary" data-click="loadGroups" title="Refresh" data-i18n-title="refresh" aria-label="Refresh" data-i18n-aria-label="refresh"><svg class="ic" aria-hidden="true"><use href="/icons.svg#refresh"/></svg></button></div>
   <div class="card card-body mb-3">
-    <h2 class="h6 text-uppercase text-body-secondary mb-3">Groups</h2>
+    <h2 class="h6 text-uppercase text-body-secondary mb-3" data-i18n="groups">Groups</h2>
     <div class="table-responsive"><table class="table table-sm table-hover align-middle" id="groups">
-      <thead><tr><th>Group</th><th>Machines</th><th>Images (boot menu)</th><th>iSCSI disks</th><th title="goldens its machines boot with no disk">Diskless</th><th>Drivers</th><th></th></tr></thead>
+      <thead><tr><th data-i18n="group">Group</th><th data-i18n="machines">Machines</th><th data-i18n="images_boot_menu">Images (boot menu)</th><th data-i18n="iscsi_disks_2">iSCSI disks</th><th title="goldens its machines boot with no disk" data-i18n-title="goldens_its_machines_boot_with_no_disk" data-i18n="diskless">Diskless</th><th data-i18n="drivers">Drivers</th><th></th></tr></thead>
       <tbody></tbody></table></div>
   </div>
   <div class="row g-3 mb-3">
   <div class="col-lg-5"><div class="card card-body h-100">
-    <h2 class="h6 text-uppercase text-body-secondary mb-3">New group</h2>
+    <h2 class="h6 text-uppercase text-body-secondary mb-3" data-i18n="new_group">New group</h2>
     <div class="d-flex flex-wrap gap-2 align-items-end">
-      <div><label class="form-label small mb-1" for="gr_new">New group</label><input class="form-control form-control-sm" id="gr_new" size="14" placeholder="VIP"></div>
-      <button class="btn btn-sm btn-primary" data-click="createGroup">Create</button>
+      <div><label class="form-label small mb-1" for="gr_new" data-i18n="new_group">New group</label><input class="form-control form-control-sm" id="gr_new" size="14" placeholder="VIP"></div>
+      <button class="btn btn-sm btn-primary" data-click="createGroup" data-i18n="create">Create</button>
       <span id="gr_msg" class="msg align-self-center"></span>
     </div>
   </div></div>
   <div class="col-lg-7"><div class="card card-body h-100">
-    <h2 class="h6 text-uppercase text-body-secondary mb-3">New machines</h2>
+    <h2 class="h6 text-uppercase text-body-secondary mb-3" data-i18n="new_machines">New machines</h2>
     <div class="d-flex flex-wrap gap-2 align-items-end">
-      <div><label class="form-label small mb-1" for="gr_newm">Unknown PCs join</label>
+      <div><label class="form-label small mb-1" for="gr_newm" data-i18n="unknown_pcs_join">Unknown PCs join</label>
         <select class="form-select form-select-sm" id="gr_newm"></select></div>
-      <button class="btn btn-sm btn-primary" data-click="saveNewMachines">Save</button>
+      <button class="btn btn-sm btn-primary" data-click="saveNewMachines" data-i18n="save">Save</button>
       <span id="gr_nmsg" class="msg align-self-center"></span>
     </div>
   </div></div>
@@ -30,16 +30,16 @@
   <div class="card card-body mb-3" id="gr_edit" style="display:none">
     <h2 class="h6 text-uppercase text-body-secondary mb-3" id="gr_title"></h2>
     <div class="row g-3">
-      <div class="col-md-4"><div class="border rounded p-2 h-100"><b>Machines</b><div id="gr_machines" class="mt-1" style="max-height:340px;overflow:auto"></div></div></div>
-      <div class="col-md-4"><div class="border rounded p-2 h-100"><b>Images</b><div id="gr_images" class="mt-1"></div></div></div>
-      <div class="col-md-4"><div class="border rounded p-2 h-100"><b>iSCSI disks</b><div id="gr_disks" class="mt-1"></div></div></div>
-      <div class="col-md-4"><div class="border rounded p-2 h-100"><b>Diskless goldens</b><div id="gr_goldens" class="mt-1"></div></div></div>
-      <div class="col-md-4"><div class="border rounded p-2 h-100"><b>Drivers</b><div id="gr_drivers" class="mt-1"></div></div></div>
-      <div class="col-md-4"><div class="border rounded p-2 h-100"><b>Local disks</b><div class="mt-1"><label class="form-check" title="Every disk of the machine but its Broom disk: offline in Windows, gone on a Linux image"><input class="form-check-input" type="checkbox" id="gr_hide"> Hide the other disks</label></div></div></div>
+      <div class="col-md-4"><div class="border rounded p-2 h-100"><b data-i18n="machines">Machines</b><div id="gr_machines" class="mt-1" style="max-height:340px;overflow:auto"></div></div></div>
+      <div class="col-md-4"><div class="border rounded p-2 h-100"><b data-i18n="images">Images</b><div id="gr_images" class="mt-1"></div></div></div>
+      <div class="col-md-4"><div class="border rounded p-2 h-100"><b data-i18n="iscsi_disks_2">iSCSI disks</b><div id="gr_disks" class="mt-1"></div></div></div>
+      <div class="col-md-4"><div class="border rounded p-2 h-100"><b data-i18n="diskless_goldens">Diskless goldens</b><div id="gr_goldens" class="mt-1"></div></div></div>
+      <div class="col-md-4"><div class="border rounded p-2 h-100"><b data-i18n="drivers">Drivers</b><div id="gr_drivers" class="mt-1"></div></div></div>
+      <div class="col-md-4"><div class="border rounded p-2 h-100"><b data-i18n="local_disks">Local disks</b><div class="mt-1"><label class="form-check" title="Every disk of the machine but its Broom disk: offline in Windows, gone on a Linux image" data-i18n-title="every_disk_of_the_machine_but_its_broom"><input class="form-check-input" type="checkbox" id="gr_hide"> <span data-i18n="hide_the_other_disks">Hide the other disks</span></label></div></div></div>
     </div>
     <div class="d-flex flex-wrap gap-2 align-items-center mt-3">
-      <button class="btn btn-sm btn-primary" data-click="saveGroup">Save</button>
-      <button class="btn btn-sm btn-outline-secondary" data-click="closeGroup">Close</button>
+      <button class="btn btn-sm btn-primary" data-click="saveGroup" data-i18n="save">Save</button>
+      <button class="btn btn-sm btn-outline-secondary" data-click="closeGroup" data-i18n="close">Close</button>
       <span id="gr_emsg" class="msg"></span>
     </div>
   </div>
