@@ -120,8 +120,10 @@ pub(crate) fn render_networkd(w: &Want) -> String {
 /// A line that ends the stanza above it (interfaces(5)): a new stanza or directive.
 fn starts_stanza(line: &str) -> bool {
     let first = line.split_whitespace().next().unwrap_or("");
-    matches!(first, "iface" | "auto" | "source" | "source-directory" | "mapping" | "rename")
-        || first.starts_with("allow-")
+    matches!(
+        first,
+        "iface" | "auto" | "source" | "source-directory" | "mapping" | "rename"
+    ) || first.starts_with("allow-")
         || first.starts_with("no-")
 }
 
@@ -151,7 +153,11 @@ pub(crate) fn replace_ifupdown_stanza(text: &str, w: &Want) -> Option<String> {
         stanza.push('\n');
     }
     let join = |l: &[&str]| l.iter().map(|x| format!("{x}\n")).collect::<String>();
-    Some(format!("{}{stanza}{}", join(&lines[..at]), join(&lines[end..])))
+    Some(format!(
+        "{}{stanza}{}",
+        join(&lines[..at]),
+        join(&lines[end..])
+    ))
 }
 
 pub(crate) fn nmcli_args(conn: &str, w: &Want) -> Vec<String> {
@@ -220,7 +226,12 @@ impl Sys for RealSys {
             return Ok(String::from_utf8_lossy(&out.stdout).into_owned());
         }
         let err = String::from_utf8_lossy(&out.stderr);
-        Err(format!("{prog} {}: {} {}", args.join(" "), out.status, err.trim()))
+        Err(format!(
+            "{prog} {}: {} {}",
+            args.join(" "),
+            out.status,
+            err.trim()
+        ))
     }
     fn read(&self, p: &Path) -> Option<String> {
         std::fs::read_to_string(p).ok()
@@ -316,11 +327,20 @@ pub(crate) fn iface_kind_ok(sys: &dyn Sys, iface: &str) -> Result<(), String> {
         return Err(format!("interface {iface} does not exist on this server"));
     }
     let devtype = sys.read(&dir.join("uevent")).unwrap_or_default();
-    let kind = [("bonding", "bond"), ("bridge", "bridge"), ("wireless", "Wi-Fi")]
-        .into_iter()
-        .find(|(f, _)| sys.exists(&dir.join(f)))
-        .map(|(_, k)| k)
-        .or_else(|| devtype.lines().any(|l| l == "DEVTYPE=vlan").then_some("VLAN"));
+    let kind = [
+        ("bonding", "bond"),
+        ("bridge", "bridge"),
+        ("wireless", "Wi-Fi"),
+    ]
+    .into_iter()
+    .find(|(f, _)| sys.exists(&dir.join(f)))
+    .map(|(_, k)| k)
+    .or_else(|| {
+        devtype
+            .lines()
+            .any(|l| l == "DEVTYPE=vlan")
+            .then_some("VLAN")
+    });
     match kind {
         Some(k) => Err(format!(
             "{iface} is a {k} interface: Broom only sets the address of a plain wired one"
@@ -430,14 +450,19 @@ fn netplan_names(text: &str) -> Vec<String> {
             if n > at {
                 let c = child.unwrap_or(n);
                 section = Some((at, Some(c)));
-                if n == c && let Some((key, _)) = t.split_once(':') {
+                if n == c
+                    && let Some((key, _)) = t.split_once(':')
+                {
                     names.push(key.trim_matches(['"', '\'']).to_string());
                 }
                 continue;
             }
             section = None;
         }
-        if matches!(t, "ethernets:" | "bonds:" | "bridges:" | "vlans:" | "wifis:") {
+        if matches!(
+            t,
+            "ethernets:" | "bonds:" | "bridges:" | "vlans:" | "wifis:"
+        ) {
             section = Some((n, None));
         }
     }
@@ -543,7 +568,11 @@ fn token_hash(token: &str) -> String {
 
 /// One file the change touches.
 enum Edit {
-    Put { path: PathBuf, text: String, mode: u32 },
+    Put {
+        path: PathBuf,
+        text: String,
+        mode: u32,
+    },
     Drop(PathBuf),
 }
 
@@ -565,7 +594,11 @@ fn plan(sys: &dyn Sys, backend: Backend, w: &Want) -> Result<Plan, String> {
     };
     match backend {
         Backend::Netplan => {
-            p.edits.extend(netplan_conflicts(sys, &w.iface)?.into_iter().map(Edit::Drop));
+            p.edits.extend(
+                netplan_conflicts(sys, &w.iface)?
+                    .into_iter()
+                    .map(Edit::Drop),
+            );
             p.edits.push(Edit::Put {
                 path: NETPLAN_FILE.into(),
                 text: render_netplan(w),
@@ -600,7 +633,10 @@ fn plan(sys: &dyn Sys, backend: Backend, w: &Want) -> Result<Plan, String> {
         }
         Backend::NetworkManager => {
             let conn = sys
-                .run("nmcli", &["-g", "GENERAL.CONNECTION", "device", "show", &w.iface])?
+                .run(
+                    "nmcli",
+                    &["-g", "GENERAL.CONNECTION", "device", "show", &w.iface],
+                )?
                 .trim()
                 .to_string();
             if conn.is_empty() {
@@ -617,7 +653,10 @@ fn plan(sys: &dyn Sys, backend: Backend, w: &Want) -> Result<Plan, String> {
             p.nm_old = old.lines().map(str::to_string).collect();
             p.nm_old.resize(NM_KEYS.len(), String::new());
             p.keep = sys
-                .run("nmcli", &["-t", "-f", "NAME,FILENAME", "connection", "show"])?
+                .run(
+                    "nmcli",
+                    &["-t", "-f", "NAME,FILENAME", "connection", "show"],
+                )?
                 .lines()
                 .filter_map(|l| l.rsplit_once(':'))
                 .find(|(n, _)| n.replace("\\:", ":") == conn)
@@ -838,10 +877,7 @@ pub(crate) fn rollback(sys: &dyn Sys, home: &Path, now: u64, why: &str) -> Resul
         errors.push(e);
     }
     sys.remove(&pending_file(home));
-    let mut text = format!(
-        "static IP change to {} rolled back: {why}",
-        p.want.ip
-    );
+    let mut text = format!("static IP change to {} rolled back: {why}", p.want.ip);
     if !errors.is_empty() {
         text.push_str(&format!(
             " — with errors (backup in {}): {}",
@@ -882,7 +918,9 @@ pub(crate) fn current(sys: &dyn Sys, iface: &str) -> (Option<(Ipv4Addr, u8)>, Op
         .run("ip", &["-o", "-4", "addr", "show", "dev", iface])
         .ok()
         .and_then(|o| {
-            let (ip, p) = word_after(&o, "inet")?.split_once('/').map(|(a, b)| (a.to_string(), b.to_string()))?;
+            let (ip, p) = word_after(&o, "inet")?
+                .split_once('/')
+                .map(|(a, b)| (a.to_string(), b.to_string()))?;
             Some((ip.parse().ok()?, p.parse().ok()?))
         });
     let gateway = sys
@@ -904,8 +942,11 @@ pub(crate) fn check(sys: &dyn Sys, home: &Path, w: &Want) -> Result<Backend, Str
     // -D: exit 0 = nobody answered. Without arping the address is taken on trust.
     if !mine && sys.has("arping") {
         let ip = w.ip.to_string();
-        sys.run("arping", &["-D", "-q", "-c", "2", "-w", "3", "-I", &w.iface, &ip])
-            .map_err(|e| format!("{ip} seems to be already used on the network ({e})"))?;
+        sys.run(
+            "arping",
+            &["-D", "-q", "-c", "2", "-w", "3", "-I", &w.iface, &ip],
+        )
+        .map_err(|e| format!("{ip} seems to be already used on the network ({e})"))?;
     }
     Ok(backend)
 }
@@ -1068,7 +1109,9 @@ async fn apply_web(
     let probe = w.clone();
     let (same_ip, backend) = blocking(move || {
         let _one = LOCK.lock();
-        let same = current(&RealSys, &probe.iface).0.is_some_and(|(a, _)| a == probe.ip);
+        let same = current(&RealSys, &probe.iface)
+            .0
+            .is_some_and(|(a, _)| a == probe.ip);
         (same, check(&RealSys, crate::home(), &probe))
     })
     .await?;
@@ -1102,7 +1145,16 @@ async fn apply_web(
                 Err(e) => {
                     tracing::error!("server address: {e}");
                     let text = format!("static IP change to {} failed: {e}", w.ip);
-                    set_last(&RealSys, crate::home(), &Last { at: now(), ok: false, text, seen: false });
+                    set_last(
+                        &RealSys,
+                        crate::home(),
+                        &Last {
+                            at: now(),
+                            ok: false,
+                            text,
+                            seen: false,
+                        },
+                    );
                 }
             }
             tell(&st);
@@ -1147,7 +1199,12 @@ async fn confirm_web(
 async fn rollback_web(State(st): State<SharedState>) -> Result<Json<serde_json::Value>, ApiError> {
     blocking(move || {
         let _one = LOCK.lock();
-        let r = rollback(&RealSys, crate::home(), now(), "given up by the administrator");
+        let r = rollback(
+            &RealSys,
+            crate::home(),
+            now(),
+            "given up by the administrator",
+        );
         tell(&st);
         r
     })
@@ -1163,9 +1220,15 @@ const USAGE: &str = "usage: bootrom-mgmt set-ip --iface ens18 --ip 10.0.0.5/24 -
 
 #[derive(Debug, PartialEq)]
 pub(crate) enum CliCmd {
-    Apply { want: Want, yes: bool, timeout: u64 },
+    Apply {
+        want: Want,
+        yes: bool,
+        timeout: u64,
+    },
     /// The timer's: roll back if nobody confirmed in time.
-    RollbackDue { home: PathBuf },
+    RollbackDue {
+        home: PathBuf,
+    },
     Rollback,
     Status,
 }
@@ -1200,7 +1263,9 @@ pub(crate) fn parse_cli(args: &[String]) -> Result<CliCmd, String> {
     let want = Want {
         iface: need("--iface")?.to_string(),
         ip: ip4(ip)?,
-        prefix: prefix.parse().map_err(|_| format!("{prefix:?} is not a prefix"))?,
+        prefix: prefix
+            .parse()
+            .map_err(|_| format!("{prefix:?} is not a prefix"))?,
         gateway: ip4(need("--gateway")?)?,
         dns: flag("--dns")
             .unwrap_or("")
@@ -1229,12 +1294,18 @@ fn print_status(sys: &dyn Sys, iface: &str) {
     println!("Distribution: {} ({} {})", d.name, d.id, d.version);
     println!("Interface:    {iface}");
     match iface_kind_ok(sys, iface).and_then(|()| detect(sys, iface)) {
-        Ok(b) => println!("Managed by:   {} — setting the address is supported", b.name()),
+        Ok(b) => println!(
+            "Managed by:   {} — setting the address is supported",
+            b.name()
+        ),
         Err(e) => println!("Not supported: {e}"),
     }
     let (addr, gateway) = current(sys, iface);
     let show = |v: Option<String>| v.unwrap_or_else(|| "none".into());
-    println!("Address:      {}", show(addr.map(|(a, p)| format!("{a}/{p}"))));
+    println!(
+        "Address:      {}",
+        show(addr.map(|(a, p)| format!("{a}/{p}")))
+    );
     println!("Gateway:      {}", show(gateway.map(|g| g.to_string())));
     if let Some(p) = pending(sys, crate::home()) {
         println!(
@@ -1244,7 +1315,11 @@ fn print_status(sys: &dyn Sys, iface: &str) {
         );
     }
     if let Some(l) = last(sys, crate::home()) {
-        println!("Last change:  {}{}", if l.ok { "kept " } else { "" }, l.text);
+        println!(
+            "Last change:  {}{}",
+            if l.ok { "kept " } else { "" },
+            l.text
+        );
     }
 }
 
@@ -1258,7 +1333,10 @@ fn follow_cli(w: &Want) -> Result<(), String> {
     for (k, v) in &keys {
         database.set_config(k, v)?;
     }
-    println!("Broom's server IP set to {}: restart it (systemctl restart bootrom-mgmt).", w.ip);
+    println!(
+        "Broom's server IP set to {}: restart it (systemctl restart bootrom-mgmt).",
+        w.ip
+    );
     Ok(())
 }
 
@@ -1271,7 +1349,8 @@ fn answer(seconds: u64) -> Option<String> {
             let _ = tx.send(line);
         }
     });
-    rx.recv_timeout(std::time::Duration::from_secs(seconds)).ok()
+    rx.recv_timeout(std::time::Duration::from_secs(seconds))
+        .ok()
 }
 
 fn run_cli(cmd: CliCmd) -> Result<(), String> {
@@ -1294,8 +1373,20 @@ fn run_cli(cmd: CliCmd) -> Result<(), String> {
             check(&sys, home, &want)?;
             let exe = std::env::current_exe().map_err(|e| e.to_string())?;
             let token = crate::auth::random_token();
-            let p = apply(&sys, home, &exe.display().to_string(), &want, timeout, now(), &token)?;
-            println!("Applied through {} (previous files in {}).", p.backend.name(), p.backup.display());
+            let p = apply(
+                &sys,
+                home,
+                &exe.display().to_string(),
+                &want,
+                timeout,
+                now(),
+                &token,
+            )?;
+            println!(
+                "Applied through {} (previous files in {}).",
+                p.backend.name(),
+                p.backup.display()
+            );
             if !yes {
                 println!(
                     "Reachable at {}? Type yes within {timeout} s to keep it (else it is rolled back):",

@@ -391,6 +391,11 @@ fn an_open_screen_ends_with_its_permission() {
 fn address_confirm_is_public_the_rest_is_not() {
     assert!(is_public(&Method::GET, "/net-confirm") && is_public(&Method::GET, "/net-confirm.js"));
     assert!(is_public(&Method::POST, "/api/hostnet/confirm"));
-    assert!(!is_public(&Method::POST, "/api/hostnet/apply") && !is_public(&Method::GET, "/api/hostnet"));
-    assert!(matches!(needs(&Method::POST, "/api/hostnet/apply"), Need::Owner));
+    assert!(
+        !is_public(&Method::POST, "/api/hostnet/apply") && !is_public(&Method::GET, "/api/hostnet")
+    );
+    assert!(matches!(
+        needs(&Method::POST, "/api/hostnet/apply"),
+        Need::Owner
+    ));
 }

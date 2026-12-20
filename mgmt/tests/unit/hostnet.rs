@@ -22,14 +22,52 @@ fn validate_rejects_bad_input() {
     let ok = want();
     assert_eq!(validate(&ok, None), Ok(()));
     for p in [0u8, 33] {
-        assert!(validate(&Want { prefix: p, ..want() }, None).is_err(), "prefix {p}");
+        assert!(
+            validate(
+                &Want {
+                    prefix: p,
+                    ..want()
+                },
+                None
+            )
+            .is_err(),
+            "prefix {p}"
+        );
     }
-    let e = validate(&Want { gateway: ip("10.0.1.1"), ..want() }, None).unwrap_err();
-    assert!(e.contains("not in"), "{e}");
-    assert!(validate(&Want { ip: ip("10.0.0.0"), ..want() }, None).is_err());
-    assert!(validate(&Want { ip: ip("10.0.0.255"), ..want() }, None).is_err());
     let e = validate(
-        &Want { ip: ip("10.0.0.150"), ..want() },
+        &Want {
+            gateway: ip("10.0.1.1"),
+            ..want()
+        },
+        None,
+    )
+    .unwrap_err();
+    assert!(e.contains("not in"), "{e}");
+    assert!(
+        validate(
+            &Want {
+                ip: ip("10.0.0.0"),
+                ..want()
+            },
+            None
+        )
+        .is_err()
+    );
+    assert!(
+        validate(
+            &Want {
+                ip: ip("10.0.0.255"),
+                ..want()
+            },
+            None
+        )
+        .is_err()
+    );
+    let e = validate(
+        &Want {
+            ip: ip("10.0.0.150"),
+            ..want()
+        },
         Some((ip("10.0.0.100"), ip("10.0.0.200"))),
     )
     .unwrap_err();
@@ -38,10 +76,31 @@ fn validate_rejects_bad_input() {
         validate(&want(), Some((ip("10.0.0.100"), ip("10.0.0.200")))),
         Ok(())
     );
-    let many = Want { dns: vec![ip("1.1.1.1"); 9], ..want() };
+    let many = Want {
+        dns: vec![ip("1.1.1.1"); 9],
+        ..want()
+    };
     assert!(validate(&many, None).is_err());
-    assert!(validate(&Want { iface: String::new(), ..want() }, None).is_err());
-    assert!(validate(&Want { iface: "a b".into(), ..want() }, None).is_err());
+    assert!(
+        validate(
+            &Want {
+                iface: String::new(),
+                ..want()
+            },
+            None
+        )
+        .is_err()
+    );
+    assert!(
+        validate(
+            &Want {
+                iface: "a b".into(),
+                ..want()
+            },
+            None
+        )
+        .is_err()
+    );
 }
 
 #[test]
@@ -77,9 +136,15 @@ fn ifupdown_replaces_only_its_stanza() {
     assert!(!out.contains("hostname x"), "{out}");
     assert!(!out.contains("inet dhcp"), "{out}");
     assert!(out.contains("iface eth1 inet manual\n"), "{out}");
-    assert_eq!(replace_ifupdown_stanza("auto lo\niface lo inet loopback\n", &want()), None);
+    assert_eq!(
+        replace_ifupdown_stanza("auto lo\niface lo inet loopback\n", &want()),
+        None
+    );
     // ens1 is not ens18
-    assert_eq!(replace_ifupdown_stanza("iface ens1 inet dhcp\n", &want()), None);
+    assert_eq!(
+        replace_ifupdown_stanza("iface ens1 inet dhcp\n", &want()),
+        None
+    );
 }
 
 #[test]
@@ -87,9 +152,19 @@ fn nmcli_argument_list() {
     assert_eq!(
         nmcli_args("Wired connection 1", &want()),
         [
-            "connection", "modify", "Wired connection 1", "ipv4.method", "manual", "ipv4.addresses",
-            "10.0.0.5/24", "ipv4.gateway", "10.0.0.1", "ipv4.dns", "10.0.0.1,8.8.8.8",
-            "ipv4.ignore-auto-dns", "yes"
+            "connection",
+            "modify",
+            "Wired connection 1",
+            "ipv4.method",
+            "manual",
+            "ipv4.addresses",
+            "10.0.0.5/24",
+            "ipv4.gateway",
+            "10.0.0.1",
+            "ipv4.dns",
+            "10.0.0.1,8.8.8.8",
+            "ipv4.ignore-auto-dns",
+            "yes"
         ]
     );
 }
@@ -141,7 +216,10 @@ impl Sys for Fake {
     fn run(&self, prog: &str, args: &[&str]) -> Result<String, String> {
         let c = format!("{prog} {}", args.join(" "));
         self.ran.borrow_mut().push(c.clone());
-        self.out.get(&c).cloned().unwrap_or_else(|| Ok(String::new()))
+        self.out
+            .get(&c)
+            .cloned()
+            .unwrap_or_else(|| Ok(String::new()))
     }
     fn read(&self, p: &Path) -> Option<String> {
         self.files.borrow().get(p).cloned()
@@ -186,7 +264,10 @@ fn nm(state: &str) -> Fake {
     Fake::default()
         .iface("ens18")
         .cmd("nmcli -t -f RUNNING general", Ok("running\n"))
-        .cmd("nmcli -t -f DEVICE,STATE device", Ok(&format!("ens18:{state}\n")))
+        .cmd(
+            "nmcli -t -f DEVICE,STATE device",
+            Ok(&format!("ens18:{state}\n")),
+        )
 }
 
 #[test]
@@ -199,7 +280,10 @@ fn detects_in_order() {
     f.progs = vec!["nmcli"];
     assert_eq!(detect(&f, "ens18"), Ok(Backend::NetworkManager));
 
-    let mut f = nm("unmanaged").file("/etc/systemd/network/20-wired.network", "[Match]\nName=en*\n");
+    let mut f = nm("unmanaged").file(
+        "/etc/systemd/network/20-wired.network",
+        "[Match]\nName=en*\n",
+    );
     f.progs = vec!["nmcli"];
     let f = f.cmd("systemctl is-active systemd-networkd", Ok("active\n"));
     assert_eq!(detect(&f, "ens18"), Ok(Backend::Networkd));
@@ -243,7 +327,10 @@ fn netplan_shared_file_refused() {
     let f = Fake::default()
         .file("/etc/netplan/50-cloud-init.yaml", own)
         .file("/etc/netplan/90-broom.yaml", own)
-        .file("/etc/netplan/02-other.yaml", "network:\n  ethernets:\n    eth9:\n      dhcp4: true\n");
+        .file(
+            "/etc/netplan/02-other.yaml",
+            "network:\n  ethernets:\n    eth9:\n      dhcp4: true\n",
+        );
     assert_eq!(
         netplan_conflicts(&f, "ens18"),
         Ok(vec![PathBuf::from("/etc/netplan/50-cloud-init.yaml")])
@@ -252,7 +339,8 @@ fn netplan_shared_file_refused() {
 
 #[test]
 fn reads_distro() {
-    let os = "PRETTY_NAME=\"Ubuntu 24.04.1 LTS\"\nID=ubuntu\nVERSION_ID=\"24.04\"\nID_LIKE=debian\n";
+    let os =
+        "PRETTY_NAME=\"Ubuntu 24.04.1 LTS\"\nID=ubuntu\nVERSION_ID=\"24.04\"\nID_LIKE=debian\n";
     let d = distro(&Fake::default().file("/etc/os-release", os));
     assert_eq!(d.name, "Ubuntu 24.04.1 LTS");
     assert_eq!(d.id, "ubuntu");
@@ -301,14 +389,20 @@ fn nm_host() -> Fake {
 fn networkd_host() -> Fake {
     Fake::default()
         .iface("ens18")
-        .file("/etc/systemd/network/20-wired.network", "[Match]\nName=ens18\n")
+        .file(
+            "/etc/systemd/network/20-wired.network",
+            "[Match]\nName=ens18\n",
+        )
         .cmd("systemctl is-active systemd-networkd", Ok("active\n"))
 }
 
 fn ifupdown_host() -> Fake {
     let mut f = Fake::default()
         .iface("ens18")
-        .file("/etc/network/interfaces", "auto ens18\niface ens18 inet dhcp\n")
+        .file(
+            "/etc/network/interfaces",
+            "auto ens18\niface ens18 inet dhcp\n",
+        )
         .cmd("systemctl is-active systemd-networkd", Err("inactive"));
     f.progs = vec!["ifup"];
     f
@@ -339,10 +433,15 @@ fn netplan_apply_then_confirm() {
          /opt/broom/bootrom-mgmt set-ip --rollback-due --home /var/lib/broom",
     );
     assert!(armed < pos(&ran, "netplan apply"));
-    assert_eq!(f.read(Path::new("/etc/netplan/90-broom.yaml")), Some(render_netplan(&want())));
+    assert_eq!(
+        f.read(Path::new("/etc/netplan/90-broom.yaml")),
+        Some(render_netplan(&want()))
+    );
     assert_eq!(f.read(Path::new("/etc/netplan/50-cloud-init.yaml")), None);
     assert_eq!(
-        f.read(Path::new("/etc/cloud/cloud.cfg.d/99-broom-disable-network-config.cfg")),
+        f.read(Path::new(
+            "/etc/cloud/cloud.cfg.d/99-broom-disable-network-config.cfg"
+        )),
         Some("network: {config: disabled}\n".into())
     );
     assert_eq!(confirm(&f, home(), "tok", 1010), Ok(want()));
@@ -374,14 +473,28 @@ fn each_backend_reloads_its_way() {
     let f = nm_host();
     apply(&f, home(), EXE, &want(), 60, 1000, "tok").unwrap();
     let ran = f.ran.borrow().clone();
-    assert!(pos(&ran, &format!("nmcli {}", nmcli_args("Wired connection 1", &want()).join(" "))) < pos(&ran, "nmcli connection up Wired connection 1"));
+    assert!(
+        pos(
+            &ran,
+            &format!(
+                "nmcli {}",
+                nmcli_args("Wired connection 1", &want()).join(" ")
+            )
+        ) < pos(&ran, "nmcli connection up Wired connection 1")
+    );
     f.ran.borrow_mut().clear();
     rollback(&f, home(), 1070, "x").unwrap();
-    pos(&f.ran.borrow(), "nmcli connection modify Wired connection 1 ipv4.method auto ipv4.addresses  ipv4.gateway  ipv4.dns  ipv4.ignore-auto-dns no");
+    pos(
+        &f.ran.borrow(),
+        "nmcli connection modify Wired connection 1 ipv4.method auto ipv4.addresses  ipv4.gateway  ipv4.dns  ipv4.ignore-auto-dns no",
+    );
 
     let f = networkd_host();
     apply(&f, home(), EXE, &want(), 60, 1000, "tok").unwrap();
-    assert_eq!(f.read(Path::new("/etc/systemd/network/00-broom-ens18.network")), Some(render_networkd(&want())));
+    assert_eq!(
+        f.read(Path::new("/etc/systemd/network/00-broom-ens18.network")),
+        Some(render_networkd(&want()))
+    );
     let ran = f.ran.borrow().clone();
     assert!(pos(&ran, "networkctl reload") < pos(&ran, "networkctl reconfigure ens18"));
 
@@ -389,18 +502,34 @@ fn each_backend_reloads_its_way() {
     apply(&f, home(), EXE, &want(), 60, 1000, "tok").unwrap();
     let ran = f.ran.borrow().clone();
     assert!(pos(&ran, "ifdown ens18") < pos(&ran, "ifup ens18"));
-    assert!(f.read(Path::new("/etc/network/interfaces")).unwrap().contains("inet static"));
+    assert!(
+        f.read(Path::new("/etc/network/interfaces"))
+            .unwrap()
+            .contains("inet static")
+    );
 }
 
 #[test]
 fn confirm_checks_token_and_deadline() {
     let f = netplan_host();
     let before = etc(&f);
-    assert!(confirm(&f, home(), "tok", 1000).unwrap_err().contains("nothing"));
+    assert!(
+        confirm(&f, home(), "tok", 1000)
+            .unwrap_err()
+            .contains("nothing")
+    );
     apply(&f, home(), EXE, &want(), 60, 1000, "tok").unwrap();
-    assert!(confirm(&f, home(), "nope", 1010).unwrap_err().contains("wrong token"));
+    assert!(
+        confirm(&f, home(), "nope", 1010)
+            .unwrap_err()
+            .contains("wrong token")
+    );
     assert!(pending(&f, home()).is_some());
-    assert!(confirm(&f, home(), "tok", 1061).unwrap_err().contains("too late"));
+    assert!(
+        confirm(&f, home(), "tok", 1061)
+            .unwrap_err()
+            .contains("too late")
+    );
     assert_eq!(etc(&f), before);
 }
 
@@ -453,7 +582,10 @@ fn confirm_same_ip() {
     let f = netplan_host();
     apply(&f, home(), EXE, &want(), 60, 1000, "tok").unwrap();
     confirm(&f, home(), "tok", 1001).unwrap();
-    let w = Want { dns: vec![ip("1.1.1.1")], ..want() };
+    let w = Want {
+        dns: vec![ip("1.1.1.1")],
+        ..want()
+    };
     apply(&f, home(), EXE, &w, 60, 2000, "tok").unwrap();
     assert_eq!(confirm(&f, home(), "tok", 2001), Ok(w));
 }
@@ -463,10 +595,22 @@ fn confirm_same_ip() {
 #[test]
 fn confirm_url_forms() {
     let a = ip("10.0.0.5");
-    assert_eq!(confirm_url(false, a, 80, "t"), "http://10.0.0.5/net-confirm#t");
-    assert_eq!(confirm_url(false, a, 8080, "t"), "http://10.0.0.5:8080/net-confirm#t");
-    assert_eq!(confirm_url(true, a, 443, "t"), "https://10.0.0.5/net-confirm#t");
-    assert_eq!(confirm_url(true, a, 8443, "t"), "https://10.0.0.5:8443/net-confirm#t");
+    assert_eq!(
+        confirm_url(false, a, 80, "t"),
+        "http://10.0.0.5/net-confirm#t"
+    );
+    assert_eq!(
+        confirm_url(false, a, 8080, "t"),
+        "http://10.0.0.5:8080/net-confirm#t"
+    );
+    assert_eq!(
+        confirm_url(true, a, 443, "t"),
+        "https://10.0.0.5/net-confirm#t"
+    );
+    assert_eq!(
+        confirm_url(true, a, 8443, "t"),
+        "https://10.0.0.5:8443/net-confirm#t"
+    );
 }
 
 /// Review Focus 1: a certificate warning on the new address eats into the window.
@@ -484,7 +628,10 @@ fn reads_current_address() {
             Ok("2: ens18    inet 10.0.0.12/23 brd 10.0.1.255 scope global dynamic ens18\\       valid_lft 1sec\n"),
         )
         .cmd("ip -4 route show default dev ens18", Ok("default via 10.0.0.1 proto dhcp metric 100\n"));
-    assert_eq!(current(&f, "ens18"), (Some((ip("10.0.0.12"), 23)), Some(ip("10.0.0.1"))));
+    assert_eq!(
+        current(&f, "ens18"),
+        (Some((ip("10.0.0.12"), 23)), Some(ip("10.0.0.1")))
+    );
     assert_eq!(current(&Fake::default(), "ens18"), (None, None));
 }
 
@@ -498,7 +645,10 @@ fn check_refuses_an_address_in_use() {
     let f = {
         let mut f = netplan_host()
             .cmd("arping -D -q -c 2 -w 3 -I ens18 10.0.0.5", Err("exit 1"))
-            .cmd("ip -o -4 addr show dev ens18", Ok("2: ens18 inet 10.0.0.5/24 scope global ens18\n"));
+            .cmd(
+                "ip -o -4 addr show dev ens18",
+                Ok("2: ens18 inet 10.0.0.5/24 scope global ens18\n"),
+            );
         f.progs.push("arping");
         f
     };
@@ -518,7 +668,10 @@ fn rollback_due_waits_for_the_deadline() {
 
 #[test]
 fn dhcp_settings_follow_only_their_interface() {
-    let w = Want { prefix: 23, ..want() };
+    let w = Want {
+        prefix: 23,
+        ..want()
+    };
     assert_eq!(follow("eth9", &w), Vec::<(&str, String)>::new());
     let k = follow("ens18", &w);
     assert_eq!(
@@ -541,24 +694,43 @@ fn args(s: &str) -> Vec<String> {
 
 #[test]
 fn cli_parses() {
-    let a = args("bootrom-mgmt set-ip --iface ens18 --ip 10.0.0.5/24 --gateway 10.0.0.1 --dns 10.0.0.1,8.8.8.8");
+    let a = args(
+        "bootrom-mgmt set-ip --iface ens18 --ip 10.0.0.5/24 --gateway 10.0.0.1 --dns 10.0.0.1,8.8.8.8",
+    );
     assert_eq!(
         parse_cli(&a),
-        Ok(CliCmd::Apply { want: want(), yes: false, timeout: 60 })
+        Ok(CliCmd::Apply {
+            want: want(),
+            yes: false,
+            timeout: 60
+        })
     );
     let a = args("x set-ip --iface ens18 --ip 10.0.0.5/24 --gateway 10.0.0.1 --yes --timeout 30");
     assert_eq!(
         parse_cli(&a),
-        Ok(CliCmd::Apply { want: Want { dns: vec![], ..want() }, yes: true, timeout: 30 })
+        Ok(CliCmd::Apply {
+            want: Want {
+                dns: vec![],
+                ..want()
+            },
+            yes: true,
+            timeout: 30
+        })
     );
-    let e = parse_cli(&args("x set-ip --iface ens18 --ip 10.0.0.5 --gateway 10.0.0.1")).unwrap_err();
+    let e = parse_cli(&args(
+        "x set-ip --iface ens18 --ip 10.0.0.5 --gateway 10.0.0.1",
+    ))
+    .unwrap_err();
     assert!(e.contains("/prefix"), "{e}");
     assert!(parse_cli(&args("x set-ip --ip 10.0.0.5/24")).is_err());
     assert_eq!(
         parse_cli(&args("x set-ip --rollback-due --home /x")),
         Ok(CliCmd::RollbackDue { home: "/x".into() })
     );
-    assert_eq!(parse_cli(&args("x set-ip --rollback")), Ok(CliCmd::Rollback));
+    assert_eq!(
+        parse_cli(&args("x set-ip --rollback")),
+        Ok(CliCmd::Rollback)
+    );
     assert_eq!(parse_cli(&args("x set-ip --status")), Ok(CliCmd::Status));
     assert!(parse_cli(&args("x set-ip")).is_err());
 }
