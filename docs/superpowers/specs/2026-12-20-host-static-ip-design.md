@@ -122,3 +122,20 @@ token), `POST /api/hostnet/rollback` (owner: roll back now).
 ## Left to the builder
 
 Exact UI wording and layout of the card; the backup retention count; log lines.
+
+## Calls made while building
+
+- Rollback timer: a transient systemd timer (`systemd-run`, accuracy 1 s), plus a check when Broom starts.
+- netplan: a file that configures the interface **and** others is not moved; the change is refused. systemd-networkd:
+  Broom's file is `00-broom-<iface>.network` (wins by name); no other file is moved. No `KeepConfiguration`.
+- NetworkManager rollback restores the previous `ipv4.*` values with `nmcli`.
+- ifupdown: `ifdown` with the old configuration, write, `ifup`.
+- The web API checks everything, answers, and applies one second later.
+- `dhcp_*` settings follow a confirmed change only when they are on the changed interface.
+
+## Verified (2026-12-20)
+
+Unit tests, and the CLI in disposable systemd containers: Ubuntu 24.04 (netplan; systemd-networkd), Debian 12
+(ifupdown), Rocky 9 (NetworkManager): apply, rollback when not confirmed, rollback by the timer after `kill -9`,
+keep with `--yes`. netplan's container had no udev (`udevadm` replaced by `true`). Not covered: real hardware, a real
+reboot, Ubuntu Desktop.
