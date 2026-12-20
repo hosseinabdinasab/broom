@@ -164,6 +164,7 @@ UP0 = time.monotonic()  # the kernel's clock when the agent started: older kerne
 
 def post(lines):
     req = urllib.request.Request(URL, data=("\n".join(lines) + "\n").encode(), method="POST")
+    # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected -- URL is built here as http://<this server>/...; no file:// possible
     with urllib.request.urlopen(req, timeout=5) as r:
         return r.status
 
@@ -872,6 +873,7 @@ def read_disk(load, i, dev, parts):
         size = os.lseek(fd, 0, os.SEEK_END) // CHUNK * CHUNK
         pos = size * i // parts // CHUNK * CHUNK   # each reader in its own part of the disk
         while not load.stop.is_set():
+            # nosemgrep: python.lang.compatibility.python37.python37-compatibility-os1 -- runs on the diagnostics golden's Python 3 (far newer than 3.7)
             n = os.preadv(fd, [buf], pos)
             load.moved[i] += max(n, 0)
             pos = pos + CHUNK if n == CHUNK and pos + 2 * CHUNK <= size else 0
@@ -886,6 +888,7 @@ def write_disk(load, i, path, size):
     try:
         pos = 0
         while not load.stop.is_set():   # the same room over and over: the server keeps one copy of it
+            # nosemgrep: python.lang.compatibility.python37.python37-compatibility-os2-ok2 -- runs on the diagnostics golden's Python 3 (far newer than 3.3)
             load.moved[i] += os.pwritev(fd, [buf], pos)
             pos = (pos + CHUNK) % size
         os.fsync(fd)
@@ -1043,6 +1046,7 @@ def set_clock():
     sh("timedatectl set-ntp false", 20)
     try:
         import email.utils
+        # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected -- "http://%s/..." with the server's address; no file:// possible
         with urllib.request.urlopen("http://%s/broom-diag.sh" % SRV, timeout=5) as r:
             now = email.utils.parsedate_to_datetime(r.headers["Date"]).timestamp()
         off = now - time.time()

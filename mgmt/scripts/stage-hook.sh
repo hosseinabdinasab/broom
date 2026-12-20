@@ -3,6 +3,7 @@ PREREQ=""
 prereqs(){ echo "$PREREQ"; }
 case $1 in prereqs) prereqs; exit 0;; esac
 . /usr/share/initramfs-tools/hook-functions
+# shellcheck disable=SC2043  # __TOOLS__ is replaced by the list of tools when the stage is built
 for b in __TOOLS__; do
   p=$(command -v $b) && copy_exec "$p" /broom/bin/$b
 done
@@ -12,6 +13,7 @@ manual_add_modules ntfs3 vfat nls_cp437 nls_iso8859_1 nls_utf8 efivarfs
 # RAID / crypto / btrfs tools of the local-* scripts, every other filesystem, RAID / device-mapper, InfiniBand and the
 # data-centre NICs + their firmware, udev's hardware description database. Kept: every desktop Ethernet / USB /
 # virtual NIC and its firmware, every storage controller, ntfs3 + vfat. stage.rs checks the must-haves after the build.
+# shellcheck disable=SC2154  # $version is set by initramfs-tools for its hooks
 K="$DESTDIR/usr/lib/modules/$version/kernel"
 FW="$DESTDIR/usr/lib/firmware"
 E="$K/drivers/net/ethernet"

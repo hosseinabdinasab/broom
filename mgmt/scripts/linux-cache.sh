@@ -41,6 +41,7 @@ rm -f $C/*.tmp
 # when the admin asked, the boot disk's read speed (iflag=direct: the disk, not the page cache) + zeros downloaded from
 # the server. Before the cache copy (a service: a background job would be killed when this script ends); the copy
 # waits a random 0–5 min anyway.
+# shellcheck disable=SC3043  # 'local': dash and busybox ash, the /bin/sh of the goldens, have it
 bench(){
   local t i dev src disk a n z net
   t=graphical.target; [ "$(systemctl get-default 2>/dev/null)" = graphical.target ] || t=multi-user.target

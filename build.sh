@@ -85,7 +85,8 @@ if [ "$live" = 1 ]; then
 fi
 
 # 3. dist
-if [ "$dev" = 0 ] && readelf -l "$bin" | grep -q INTERP; then
+# Read into a variable first: with pipefail, `grep -q` closing the pipe early can fail readelf and hide a match.
+if [ "$dev" = 0 ] && grep -q INTERP <<<"$(readelf -l "$bin")"; then
   echo "ERROR: $bin is dynamically linked (expected static musl)" >&2; exit 1
 fi
 mkdir -p dist

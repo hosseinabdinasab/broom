@@ -96,6 +96,7 @@ public static class BroomVnc {
       AgentKey = Unhex(args.Length > 1 ? args[1] : "");
       if (AgentKey == null) Log("no agent key yet - the stage hands it over at the next boot");
       try { SetProcessDPIAware(); } catch { }
+      // nosemgrep: javascript.lang.security.detect-insecure-websocket.detect-insecure-websocket -- by design: the machines talk plain HTTP; commands are signed, not encrypted (agentauth.rs)
       string url = "ws://" + args[0] + "/api/vnc/agent";
       // Reconnect for ever: the admin may open the viewer at any time, the server restarts, the network blips.
       string last = null;
