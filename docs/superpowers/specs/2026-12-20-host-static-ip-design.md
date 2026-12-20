@@ -132,6 +132,8 @@ Exact UI wording and layout of the card; the backup retention count; log lines.
 - ifupdown: `ifdown` with the old configuration, write, `ifup`.
 - The web API checks everything, answers, and applies one second later.
 - `dhcp_*` settings follow a confirmed change only when they are on the changed interface.
+- A damaged `hostnet-pending.json` is read from the newest backup's `manifest.json`; with neither readable it is
+  removed and reported (nothing had changed yet). Files are written through a temporary file and a rename.
 
 ## Verified (2026-12-20)
 

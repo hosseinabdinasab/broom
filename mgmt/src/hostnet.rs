@@ -205,6 +205,22 @@ pub(crate) trait Sys {
 
 pub(crate) struct RealSys;
 
+/// `p` filled by `fill` through a temporary file beside it and a rename: a power cut leaves the old file or the new
+/// one, never half of it. A symlink stays a symlink (what it points at is replaced).
+fn replace(p: &Path, fill: impl FnOnce(&Path) -> std::io::Result<()>) -> std::io::Result<()> {
+    let p = std::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
+    let mut tmp = p.clone().into_os_string();
+    tmp.push(".broom-tmp");
+    let tmp = PathBuf::from(tmp);
+    let done = fill(&tmp)
+        .and_then(|()| std::fs::File::open(&tmp)?.sync_all())
+        .and_then(|()| std::fs::rename(&tmp, &p));
+    if done.is_err() {
+        let _ = std::fs::remove_file(&tmp);
+    }
+    done
+}
+
 fn parent_of(p: &Path) -> Result<(), String> {
     match p.parent() {
         Some(d) => std::fs::create_dir_all(d).map_err(|e| format!("mkdir {}: {e}", d.display())),
@@ -254,15 +270,16 @@ impl Sys for RealSys {
     fn write(&self, p: &Path, text: &str, mode: u32) -> Result<(), String> {
         use std::os::unix::fs::PermissionsExt;
         parent_of(p)?;
-        std::fs::write(p, text).map_err(|e| format!("write {}: {e}", p.display()))?;
-        std::fs::set_permissions(p, std::fs::Permissions::from_mode(mode))
-            .map_err(|e| format!("chmod {}: {e}", p.display()))
+        replace(p, |tmp| {
+            std::fs::write(tmp, text)?;
+            std::fs::set_permissions(tmp, std::fs::Permissions::from_mode(mode))
+        })
+        .map_err(|e| format!("write {}: {e}", p.display()))
     }
     fn copy(&self, from: &Path, to: &Path) -> Result<(), String> {
         parent_of(to)?;
         // Keeps the permissions: a netplan or keyfile with a password stays private.
-        std::fs::copy(from, to)
-            .map(|_| ())
+        replace(to, |tmp| std::fs::copy(from, tmp).map(|_| ()))
             .map_err(|e| format!("copy {} → {}: {e}", from.display(), to.display()))
     }
     fn remove(&self, p: &Path) {
@@ -547,8 +564,51 @@ fn last_file(home: &Path) -> PathBuf {
     home.join("hostnet-last.json")
 }
 
+/// The change waiting to be confirmed. A damaged file is read from the newest backup's manifest, which says the
+/// same (apply writes it just before).
 pub(crate) fn pending(sys: &dyn Sys, home: &Path) -> Option<Pending> {
-    serde_json::from_str(&sys.read(&pending_file(home))?).ok()
+    let file = pending_file(home);
+    let parse = |p: &Path| serde_json::from_str(&sys.read(p)?).ok();
+    parse(&file).or_else(|| {
+        if !sys.exists(&file) {
+            return None;
+        }
+        parse(&backups(sys, home).pop()?.join("manifest.json"))
+    })
+}
+
+/// The backup folders, oldest first.
+fn backups(sys: &dyn Sys, home: &Path) -> Vec<PathBuf> {
+    let mut dirs = sys.subdirs(&home.join("hostnet-backup"));
+    dirs.sort_by_key(|d| {
+        d.file_name()
+            .and_then(|n| n.to_str())
+            .and_then(|n| n.parse::<u64>().ok())
+    });
+    dirs
+}
+
+/// A pending file that neither reads nor has a readable manifest: the manifest is written before anything changes,
+/// so nothing did. Dropped, else it would refuse every later change.
+fn clear_unreadable(sys: &dyn Sys, home: &Path, now: u64) {
+    if !sys.exists(&pending_file(home)) || pending(sys, home).is_some() {
+        return;
+    }
+    sys.remove(&pending_file(home));
+    let text = format!(
+        "an unreadable hostnet-pending.json was removed; check the address (previous files are in {})",
+        home.join("hostnet-backup").display()
+    );
+    set_last(
+        sys,
+        home,
+        &Last {
+            at: now,
+            ok: false,
+            text,
+            seen: false,
+        },
+    );
 }
 
 pub(crate) fn last(sys: &dyn Sys, home: &Path) -> Option<Last> {
@@ -729,12 +789,7 @@ fn arm(sys: &dyn Sys, home: &Path, exe: &str, timeout: u64) -> Result<(), String
 }
 
 fn prune(sys: &dyn Sys, home: &Path) {
-    let mut dirs = sys.subdirs(&home.join("hostnet-backup"));
-    dirs.sort_by_key(|d| {
-        d.file_name()
-            .and_then(|n| n.to_str())
-            .and_then(|n| n.parse::<u64>().ok())
-    });
+    let dirs = backups(sys, home);
     let over = dirs.len().saturating_sub(BACKUPS_KEPT);
     for d in &dirs[..over] {
         sys.remove(d);
@@ -751,6 +806,7 @@ pub(crate) fn apply(
     now: u64,
     token: &str,
 ) -> Result<Pending, String> {
+    clear_unreadable(sys, home, now);
     if sys.exists(&pending_file(home)) {
         return Err("a change is already waiting for confirmation".into());
     }
@@ -849,6 +905,7 @@ pub(crate) fn confirm(sys: &dyn Sys, home: &Path, token: &str, now: u64) -> Resu
 
 /// Put the previous configuration back. Nothing pending = nothing to do.
 pub(crate) fn rollback(sys: &dyn Sys, home: &Path, now: u64, why: &str) -> Result<(), String> {
+    clear_unreadable(sys, home, now);
     let Some(p) = pending(sys, home) else {
         return Ok(());
     };
@@ -932,6 +989,7 @@ pub(crate) fn current(sys: &dyn Sys, iface: &str) -> (Option<(Ipv4Addr, u8)>, Op
 
 /// Every reason to refuse `w` that can be known without touching the host.
 pub(crate) fn check(sys: &dyn Sys, home: &Path, w: &Want) -> Result<Backend, String> {
+    clear_unreadable(sys, home, now());
     if sys.exists(&pending_file(home)) {
         return Err("a change is already waiting for confirmation".into());
     }
@@ -953,6 +1011,7 @@ pub(crate) fn check(sys: &dyn Sys, home: &Path, w: &Want) -> Result<Backend, Str
 
 /// The timer's (and a restart's) rollback: only once the window has ended.
 pub(crate) fn rollback_due(sys: &dyn Sys, home: &Path, now: u64) -> Result<(), String> {
+    clear_unreadable(sys, home, now);
     match pending(sys, home) {
         // 2 s: the timer may fire a moment before the whole second the deadline was counted from.
         Some(p) if now + 2 >= p.deadline => rollback(

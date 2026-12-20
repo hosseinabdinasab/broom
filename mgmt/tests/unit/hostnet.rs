@@ -734,3 +734,66 @@ fn cli_parses() {
     assert_eq!(parse_cli(&args("x set-ip --status")), Ok(CliCmd::Status));
     assert!(parse_cli(&args("x set-ip")).is_err());
 }
+
+// ---------- a damaged pending file ----------
+
+fn pending_path() -> PathBuf {
+    home().join("hostnet-pending.json")
+}
+
+/// The backup's manifest says the same: the rollback still happens.
+#[test]
+fn damaged_pending_file_is_recovered_from_the_backup() {
+    let f = netplan_host();
+    let before = etc(&f);
+    apply(&f, home(), EXE, &want(), 60, 1000, "tok").unwrap();
+    f.write(&pending_path(), "{\"backend\":", 0o600).unwrap();
+    assert_eq!(pending(&f, home()).map(|p| p.want), Some(want()));
+    rollback_due(&f, home(), 1060).unwrap();
+    assert_eq!(etc(&f), before);
+    assert!(!f.exists(&pending_path()));
+}
+
+/// Nothing to recover from: it must not block every later change.
+#[test]
+fn unreadable_pending_file_does_not_block_changes() {
+    let f = netplan_host();
+    f.write(&pending_path(), "garbage", 0o600).unwrap();
+    rollback_due(&f, home(), 1000).unwrap();
+    assert!(!f.exists(&pending_path()));
+    let l = last(&f, home()).unwrap();
+    assert!(!l.ok && l.text.contains("unreadable"), "{l:?}");
+
+    let f = netplan_host();
+    f.write(&pending_path(), "garbage", 0o600).unwrap();
+    assert_eq!(check(&f, home(), &want()), Ok(Backend::Netplan));
+    apply(&f, home(), EXE, &want(), 60, 1000, "tok").unwrap();
+    assert_eq!(confirm(&f, home(), "tok", 1001), Ok(want()));
+}
+
+/// A write replaces the file in one step (a power cut leaves the old or the new one, never half of it).
+#[test]
+fn real_write_replaces_the_file() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = std::env::temp_dir().join(format!("broom-hostnet-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let p = dir.join("a.json");
+    RealSys.write(&p, "old", 0o600).unwrap();
+    let held = dir.join("held");
+    std::fs::hard_link(&p, &held).unwrap();
+    RealSys.write(&p, "new", 0o644).unwrap();
+    assert_eq!(std::fs::read_to_string(&p).unwrap(), "new");
+    assert_eq!(
+        std::fs::read_to_string(&held).unwrap(),
+        "old",
+        "written in place"
+    );
+    assert_eq!(
+        std::fs::metadata(&p).unwrap().permissions().mode() & 0o777,
+        0o644
+    );
+    let mut left: Vec<_> = RealSys.list(&dir);
+    left.retain(|f| f != &p && f != &held);
+    assert!(left.is_empty(), "{left:?}");
+    std::fs::remove_dir_all(&dir).unwrap();
+}
