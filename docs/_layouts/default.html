@@ -52,16 +52,9 @@ footer{margin-top:3rem;padding-top:1.5rem;border-top:1px solid #eff0f1;font-size
   "applicationCategory": "UtilitiesApplication",
   "operatingSystem": "Linux (server); Windows 11, Linux (clients)",
   "license": "https://www.apache.org/licenses/LICENSE-2.0",
-  "downloadUrl": "https://github.com/morningstar-sudo/broom/releases/latest",
-  "sameAs": ["https://github.com/morningstar-sudo/broom"],
-  "author": {
-    "@type": "Person",
-    "@id": "https://hainth.edu.vn/#person",
-    "name": "Nguyễn Trung Hoàng Hải",
-    "alternateName": "Nguyen Trung Hoang Hai",
-    "url": "https://hainth.edu.vn/",
-    "sameAs": ["https://github.com/morningstar-sudo"]
-  },
+  "downloadUrl": "https://github.com/semi-system/broom/releases/latest",
+  "sameAs": ["https://github.com/semi-system/broom"],
+  "author": {"@type": "Organization", "@id": "https://github.com/semi-system", "name": "semi-system", "url": "https://github.com/semi-system"},
   "offers": {
     "@type": "Offer",
     "price": "0",
@@ -81,8 +74,8 @@ footer{margin-top:3rem;padding-top:1.5rem;border-top:1px solid #eff0f1;font-size
   "image": {{ page.image | absolute_url | jsonify }},
   {% if page.date %}"datePublished": {{ page.date | date_to_xmlschema | jsonify }},{% endif %}
   {% if page.last_modified_at %}"dateModified": {{ page.last_modified_at | date_to_xmlschema | jsonify }},{% endif %}
-  "author": {"@type": "Person", "@id": "https://hainth.edu.vn/#person", "name": "Nguyễn Trung Hoàng Hải", "url": "https://hainth.edu.vn/"},
-  "publisher": {"@type": "Person", "@id": "https://hainth.edu.vn/#person", "name": "Nguyễn Trung Hoàng Hải", "url": "https://hainth.edu.vn/"},
+  "author": {"@type": "Organization", "@id": "https://github.com/semi-system", "name": "semi-system", "url": "https://github.com/semi-system"},
+  "publisher": {"@type": "Organization", "@id": "https://github.com/semi-system", "name": "semi-system", "url": "https://github.com/semi-system"},
   "about": {"@id": "https://broom.hainth.edu.vn/#software"}
 }
 </script>
@@ -104,11 +97,11 @@ footer{margin-top:3rem;padding-top:1.5rem;border-top:1px solid #eff0f1;font-size
 <header>
 <h1>{{ page.title | default: site.title }}</h1>
 <p>{{ page.description | default: site.description }}</p>
-<a class="btn" href="https://github.com/morningstar-sudo/broom">View on GitHub</a>
+<a class="btn" href="https://github.com/semi-system/broom">View on GitHub</a>
 </header>
 <main id="content">
 {{ content }}
-<footer>Broom is maintained by <a href="https://hainth.edu.vn/">Nguyễn Trung Hoàng Hải</a> (<a href="https://github.com/morningstar-sudo">morningstar-sudo</a>) · Apache-2.0</footer>
+<footer>Broom is maintained by <a href="https://github.com/semi-system">semi-system</a> · Apache-2.0</footer>
 </main>
 </body>
 </html>
