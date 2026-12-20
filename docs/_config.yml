@@ -9,7 +9,7 @@ defaults:
       layout: default
       seo: { type: WebPage }
       image: /images/og-broom.jpg
-exclude: [README.md]
+exclude: [README.md, superpowers]
 plugins:
   - jekyll-seo-tag
   - jekyll-sitemap

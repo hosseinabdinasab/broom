@@ -32,6 +32,7 @@ mod golden;
 mod goldenram;
 mod groups;
 mod hash;
+mod hostnet;
 mod images;
 mod inventory;
 mod iscsi;
@@ -206,6 +207,10 @@ async fn asset(uri: axum::http::Uri) -> impl axum::response::IntoResponse {
 }
 async fn login_page() -> Html<&'static str> {
     Html(assets::text("static/login.html"))
+}
+
+async fn net_confirm() -> Html<&'static str> {
+    Html(assets::text("static/net-confirm.html"))
 }
 
 /// GET /broom-capture — this very binary: the stage runs it as `bootrom-mgmt capture` (boot menu [C], capture.rs), so
@@ -410,10 +415,11 @@ async fn main() {
     let args: Vec<String> = std::env::args().collect();
     match args.get(1).map(String::as_str) {
         Some("install-service") => setup::install_service(&args),
+        Some("set-ip") => hostnet::cli(&args), // this server's static IP, from a terminal
         Some("build-stage") => winstage::build_bundle(&args), // CI: the Windows stage bundle
         Some("iscsid") => iscsid::run(&args).await, // the iSCSI target daemon (started by iscsi.rs)
         Some("pack-assets") => assets::pack(&args), // CI: broom-assets.zip for the release binary
-        Some("pins") => assets::print_pins(),       // CI: the bundle pins this binary reads
+        Some("pins") => assets::print_pins(),  // CI: the bundle pins this binary reads
         Some("capture") => capture::run(&args), // on a client (boot menu [C]): its disk → an image
         _ => {}
     }
@@ -525,6 +531,8 @@ async fn main() {
     });
     auth::init_setup_token(&state);
     boot::pc_menu_init(&state);
+    // A server address change nobody confirmed (before DHCP/TFTP take the address).
+    hostnet::on_start(&state);
     // Broom disks formatted here mounted again, before anything on them is served.
     if preflight::is_root() {
         volumes::mount_all(&state);
@@ -606,6 +614,8 @@ async fn main() {
     let app = Router::new()
         .route("/login", get(login_page)) // standalone sign-in page (auth.rs); public
         .route("/login.js", get(asset))
+        .route("/net-confirm", get(net_confirm)) // an address change, confirmed from the new address; public
+        .route("/net-confirm.js", get(asset))
         .route("/crypto.js", get(asset))
         .route("/", get(index)) // web admin shell (embedded in the binary)
         .route("/app.js", get(asset))
@@ -658,6 +668,7 @@ async fn main() {
         .merge(dns::routes()) // DNS server for healthy machines (Network page)
         .merge(volumes::routes()) // server disks: format, mount, images / games disks on them
         .merge(auth::routes()) // admin login
+        .merge(hostnet::routes()) // this server's own static IP (Network page)
         .merge(tls::routes()) // HTTPS certificate (System page)
         .merge(users::routes()) // accounts (owners)
         // Serve boot assets over HTTP (kernel/initrd much faster than TFTP).

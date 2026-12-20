@@ -196,6 +196,7 @@ per-machine setup layer used by the system disk.
 | --- | --- |
 | SQLite (`bootrom.db` by default) | Accounts, settings, machines, groups and image metadata |
 | Server filesystem and configured volumes | Golden images, versions, manifests, game disks and diskless clients' private layers |
+| `hostnet-pending.json`, `hostnet-backup/` | A server address change waiting to be confirmed, and the host's previous network files ([hostnet](mgmt/src/hostnet.rs)) |
 | Client SSD | Cached images, Windows base and driver layers, and local session writes |
 | Client RAM | Linux session writes when [overlayroot](#linux-with-overlayroot) uses zram |
 | Daemon state files | Target definitions and disk configurations |
@@ -289,7 +290,7 @@ flowchart TB
         Agent("<b>Client tools</b><br/>scripts/ · winpe/")
     end
     subgraph Core["Application modules · mgmt/src/"]
-        Entry("<b>Web and startup</b><br/>main.rs · api · setup<br/>settings · preflight")
+        Entry("<b>Web and startup</b><br/>main.rs · api · setup<br/>settings · preflight · hostnet")
         Net("<b>Network boot</b><br/>boot · dhcp · tftp<br/>dns · dnsrec")
         PCs("<b>Machines</b><br/>machines · devices<br/>groups · inventory")
         Auth("<b>Access control</b><br/>auth · users · pwproof<br/>agentauth · tls · conncap")
@@ -343,6 +344,7 @@ The [process diagram](#process-boundary) shows how clients reach the daemon dire
 | Area | Entry points |
 | --- | --- |
 | Startup, routes and browser UI | [main.rs](mgmt/src/main.rs), [api.rs](mgmt/src/api.rs), [static/](mgmt/static/) |
+| The server's own static address | [hostnet.rs](mgmt/src/hostnet.rs) |
 | Network boot | [dhcp.rs](mgmt/src/dhcp.rs), [tftp.rs](mgmt/src/tftp.rs), [boot.rs](mgmt/src/boot.rs), [ipxe/](mgmt/ipxe/) |
 | Image preparation | [capture.rs](mgmt/src/capture.rs), [publish.rs](mgmt/src/publish.rs), [winstage/](mgmt/src/winstage/) |
 | Storage and writeback | [iscsi.rs](mgmt/src/iscsi.rs), [iscsid/](mgmt/src/iscsid/), [volumes.rs](mgmt/src/volumes.rs) |

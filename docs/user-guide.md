@@ -65,6 +65,24 @@ once (the fingerprint is on **Settings → HTTPS**). Enter the setup token and s
 start downloads the web UI, iPXE and scripts (`broom-assets.zip`) of its own release; an offline server needs that
 file, and `broom-stage.tar.gz` for Windows, copied next to the binary.
 
+### Give the server a fixed address {#server-address}
+
+**Network → Server address** shows the distribution and what manages its network, and sets a static IPv4 address
+(netplan, NetworkManager, systemd-networkd or ifupdown; not bond, bridge, VLAN or Wi-Fi interfaces). Apply it, and the
+browser moves to the new address to confirm (with HTTPS, accept the certificate warning first), then sign in again.
+**Not confirmed within 60 s (120 s with HTTPS), the previous configuration comes back** — also if Broom stops or the
+server restarts meanwhile. The previous files are kept in `hostnet-backup/` next to the binary.
+
+From a terminal:
+
+```bash
+sudo ./bootrom-mgmt set-ip --status
+sudo ./bootrom-mgmt set-ip --iface ens18 --ip 10.0.0.5/24 --gateway 10.0.0.1 --dns 10.0.0.1,1.1.1.1
+sudo ./bootrom-mgmt set-ip --rollback      # give a waiting change up now
+```
+
+It asks you to type `yes` from the new address; `--yes` skips that (no safety net), `--timeout` changes the window.
+
 ## 3. Network boot {#network-boot}
 
 **Network** page. Pick one:

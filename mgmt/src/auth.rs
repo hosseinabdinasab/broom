@@ -520,6 +520,7 @@ pub(crate) fn is_public(method: &axum::http::Method, path: &str) -> bool {
         "/api/onboard/drivers",
         "/api/onboard/result",
         "/api/tls/port",
+        "/api/hostnet/confirm",
     ];
     // /boot/iso/, /boot/nocloud/: a golden's Ubuntu installer, answered to its maintenance machine only (diskless.rs).
     // /boot/onboard/: "Add hardware" Windows PE files, answered to the job's machine with the job's token (onboard.rs).
@@ -536,6 +537,8 @@ pub(crate) fn is_public(method: &axum::http::Method, path: &str) -> bool {
     method == Method::GET
         && (path == "/login"
             || path == "/login.js"
+            || path == "/net-confirm"
+            || path == "/net-confirm.js"
             || path == "/crypto.js"
             || path == "/icons.svg"
             || path == "/app.css"

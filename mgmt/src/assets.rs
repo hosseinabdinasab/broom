@@ -18,6 +18,8 @@ assets!(
     "static/index.html",
     "static/login.html",
     "static/login.js",
+    "static/net-confirm.html",
+    "static/net-confirm.js",
     "static/crypto.js",
     "static/app.js",
     "static/app.css",

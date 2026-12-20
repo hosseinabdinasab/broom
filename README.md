@@ -43,6 +43,8 @@ labs, up to ~100 PCs per server (see [Sizing](#sizing)).
 | Server: live load and 10-minute charts | FACEIT Anti-Cheat: Secure Boot, TPM, HVCI all pass |
 | ![Broom iPXE boot menu with the Capture / deploy entry](docs/images/boot-menu.png) | ![Broom Capture on a client: owner sign-in, disk and partitions read, upload under way](docs/images/capture.png) |
 | Boot menu with **[C] Capture / deploy** | Capturing a PC's disk as an image |
+| ![VALORANT running on a Broom network-booted PC](docs/images/diskless-valorant.webp) | ![Two Broom golden SCSI disks on a diskless PC with FACEIT Anti-Cheat all green](docs/images/diskless-faceit.webp) |
+| VALORANT on a Broom client | Diskless PC: Broom disks over iSCSI, FACEIT checks green |
 
 ## How it works
 
@@ -124,6 +126,9 @@ sudo chmod +x bootrom-mgmt
 sudo ./bootrom-mgmt install-service      # systemd unit; flags after it (e.g. --port 8080) go into the unit
 journalctl -u bootrom-mgmt -f            # shows the one-time setup token
 ```
+
+A fixed server address: `sudo ./bootrom-mgmt set-ip --iface ens18 --ip 10.0.0.5/24 --gateway 10.0.0.1` (or **Network → Server
+address** on the web); not confirmed in time, it is rolled back ([documentation](https://broom.hainth.edu.vn/docs/server.html#address)).
 
 **Who built it:** the checksum only proves the download is whole. Every release file also carries a signed build
 provenance (GitHub artifact attestation, Sigstore): `gh attestation verify bootrom-mgmt --repo morningstar-sudo/broom`
