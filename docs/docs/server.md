@@ -7,6 +7,15 @@ description: Install Broom, give it a fixed address, manage its disks and watch 
 
 ## Install {#install}
 
+As root on a Linux server with systemd (checks the download, installs the service, prints the setup token; read
+[the script](https://broom.hainth.edu.vn/install.sh) first if you like):
+
+```bash
+curl -fsSL https://broom.hainth.edu.vn/install.sh | sudo bash
+```
+
+Running it again upgrades. Or by hand:
+
 Use a fixed directory: the binary keeps its database and images next to itself.
 
 ```bash
