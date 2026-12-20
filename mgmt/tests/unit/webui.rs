@@ -350,7 +350,7 @@ fn escaped(e: &str) -> bool {
 
 #[test]
 fn ui_templates_escape_their_values() {
-    let src = std::str::from_utf8(super::bytes("static/app.js")).unwrap();
+    let src = std::str::from_utf8(super::bytes("static/js/app.js")).unwrap();
     let mut bad = Vec::new();
     for (lit, exprs) in templates(src) {
         if !(lit.contains('<') || lit.contains("=\"")) {
@@ -418,9 +418,8 @@ fn translations_match_the_keys() {
             }
         }
     }
-    for script in ["app.js", "login.js"] {
-        let js =
-            String::from_utf8_lossy(crate::assets::bytes(&format!("static/{script}"))).into_owned();
+    for script in ["static/js/app.js", "static/js/login.js"] {
+        let js = String::from_utf8_lossy(crate::assets::bytes(script)).into_owned();
         for part in js.split("t('").skip(1) {
             // t('key', 'english') — not split(',') and friends
             if let Some((key, rest)) = part.split_once('\'')

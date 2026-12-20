@@ -1,5 +1,5 @@
 // The web files made or listed at build time (assets.rs ships them):
-// - static/app.js = static/js/*.js joined in name order (one script for the browser, one file per page to work on);
+// - static/js/app.js = static/js/app/*.js joined in name order (one script for the browser, one file per page to work on);
 // - the translations, whatever is in static/i18n/: a new language is a new file there, nothing else.
 use std::fmt::Write;
 use std::path::{Path, PathBuf};
@@ -20,14 +20,14 @@ fn main() {
     let out = PathBuf::from(std::env::var("OUT_DIR").expect("set by cargo"));
 
     let mut app = Vec::new();
-    for f in files(&root.join("static/js"), "js") {
+    for f in files(&root.join("static/js/app"), "js") {
         println!("cargo:rerun-if-changed={}", f.display());
         app.extend(std::fs::read(&f).unwrap_or_else(|e| panic!("{}: {e}", f.display())));
     }
     let app_js = out.join("app.js");
     std::fs::write(&app_js, app).expect("write app.js");
 
-    let mut built = vec![("static/app.js".to_string(), app_js)];
+    let mut built = vec![("static/js/app.js".to_string(), app_js)];
     for f in files(&root.join("static/i18n"), "json") {
         println!("cargo:rerun-if-changed={}", f.display());
         let name = f.file_name().expect("a file").to_string_lossy();

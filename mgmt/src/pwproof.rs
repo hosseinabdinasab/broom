@@ -1,5 +1,5 @@
 // pwproof.rs — sign in without sending the password (the web admin is plain HTTP on a shared LAN). The same logic as a
-// WPA2 4-way handshake, in broom's own JSON (auth.rs routes; static/crypto.js is the browser side, capture.rs another
+// WPA2 4-way handshake, in broom's own JSON (auth.rs routes; static/js/crypto.js is the browser side, capture.rs another
 // client):
 //   1. client → hello {user, cnonce}            2. server → {hs, salt, iter, snonce}
 //   3. client → login {hs, proof}               4. server → {server_proof} + the session cookie

@@ -14,7 +14,7 @@ macro_rules! assets {
         const EMBEDDED: &[&[u8]] = &[$(include_bytes!(concat!("../", $p))),*];
     };
 }
-// static/app.js (from static/js/) and the translations (static/i18n/*.json), listed by build.rs: BUILT_NAMES and, in a
+// static/js/app.js (from static/js/) and the translations (static/i18n/*.json), listed by build.rs: BUILT_NAMES and, in a
 // local build, BUILT_EMBEDDED.
 include!(concat!(env!("OUT_DIR"), "/built.rs"));
 
@@ -38,16 +38,16 @@ pub fn languages() -> std::collections::BTreeMap<String, String> {
 assets!(
     "static/index.html",
     "static/login.html",
-    "static/login.js",
-    "static/i18n.js",
+    "static/js/login.js",
+    "static/js/i18n.js",
     "static/net-confirm.html",
-    "static/net-confirm.js",
-    "static/crypto.js",
-    "static/app.css",
-    "static/bootstrap.min.css",
-    "static/bootstrap.bundle.min.js",
-    "static/chart.umd.min.js",
-    "static/icons.svg",
+    "static/js/net-confirm.js",
+    "static/js/crypto.js",
+    "static/css/app.css",
+    "static/css/bootstrap.min.css",
+    "static/js/bootstrap.bundle.min.js",
+    "static/js/chart.umd.min.js",
+    "static/assets/icons.svg",
     "static/page-machines.html",
     "static/page-images.html",
     "static/page-network.html",
@@ -89,7 +89,7 @@ assets!(
     "scripts/broom-vnc.cs",
     // The maintenance VM (vmmaint.rs): its page, and noVNC 1.7.0 (static/novnc/README.broom.md: MPL-2.0 / MIT).
     "static/vm-console.html",
-    "static/vm-console.js",
+    "static/js/vm-console.js",
     "static/novnc/core/base64.js",
     "static/novnc/core/crypto/aes.js",
     "static/novnc/core/crypto/bigint.js",

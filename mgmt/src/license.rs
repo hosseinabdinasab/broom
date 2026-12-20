@@ -143,7 +143,7 @@ async fn ssd_low(
 
 pub(crate) const KEY_RULE: &str = "License key: 25 letters/digits as XXXXX-XXXXX-XXXXX-XXXXX-XXXXX";
 
-/// Windows product key format. Keep in sync with keyOk() in static/js/.
+/// Windows product key format. Keep in sync with keyOk() in static/js/app/app/.
 pub(crate) fn key_ok(k: &str) -> bool {
     k.len() == 29
         && k.split('-').count() == 5

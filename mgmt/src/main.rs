@@ -186,24 +186,23 @@ pub(crate) const VERSION: &str = match option_env!("BROOM_VERSION") {
 async fn index() -> Html<String> {
     Html(assets::text("static/index.html").replace("__VERSION__", VERSION))
 }
-/// The web admin's files: `/app.js` → static/app.js, … Bootstrap 5.3.8 and Chart.js 4.4.7 (MIT) are vendored as released:
+/// The web admin's files: `/app.js` → static/js/, `/app.css` → static/css/, `/icons.svg` → static/assets/; Bootstrap 5.3.8 and Chart.js 4.4.7 (MIT) are vendored as released:
 /// no CDN (offline servers, CSP 'self'). `no-cache`: after an upgrade a browser never runs an old file, also where it
 /// is loaded without `?v=` (the login page).
 async fn asset(uri: axum::http::Uri) -> impl axum::response::IntoResponse {
     use axum::http::header;
     let name = uri.path().trim_start_matches('/');
-    let ctype = match name.rsplit('.').next() {
-        Some("js") => "text/javascript; charset=utf-8",
-        Some("css") => "text/css; charset=utf-8",
-        Some("json") => "application/json",
-        _ => "image/svg+xml",
+    let (ctype, dir) = match name.rsplit('.').next() {
+        Some("js") => ("text/javascript; charset=utf-8", "js"),
+        Some("css") => ("text/css; charset=utf-8", "css"),
+        _ => ("image/svg+xml", "assets"),
     };
     (
         [
             (header::CONTENT_TYPE, ctype),
             (header::CACHE_CONTROL, "no-cache"),
         ],
-        assets::text(&format!("static/{name}")),
+        assets::text(&format!("static/{dir}/{name}")),
     )
 }
 async fn login_page() -> Html<&'static str> {

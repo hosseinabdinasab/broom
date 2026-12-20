@@ -161,7 +161,7 @@ jobs:
         working-directory: mgmt
         run: cargo fmt --check
 
-      # The browser side of sign-in (static/crypto.js) against the vectors the server's tests pin (pwproof.rs).
+      # The browser side of sign-in (static/js/crypto.js) against the vectors the server's tests pin (pwproof.rs).
       - name: crypto.js
         run: node mgmt/tests/crypto.test.js
 
