@@ -1,32 +1,50 @@
-// The web UI's translations are whatever is in static/i18n/: a new language is a new file there, nothing else.
-// Writes the list assets.rs ships (names, and in a local build their bytes).
+// The web files made or listed at build time (assets.rs ships them):
+// - static/app.js = static/js/*.js joined in name order (one script for the browser, one file per page to work on);
+// - the translations, whatever is in static/i18n/: a new language is a new file there, nothing else.
 use std::fmt::Write;
+use std::path::{Path, PathBuf};
+
+fn files(dir: &Path, ext: &str) -> Vec<PathBuf> {
+    println!("cargo:rerun-if-changed={}", dir.display());
+    let mut v: Vec<PathBuf> = std::fs::read_dir(dir)
+        .unwrap_or_else(|e| panic!("{}: {e}", dir.display()))
+        .filter_map(|e| Some(e.ok()?.path()))
+        .filter(|p| p.extension().is_some_and(|x| x == ext))
+        .collect();
+    v.sort();
+    v
+}
 
 fn main() {
-    let root = std::env::var("CARGO_MANIFEST_DIR").expect("set by cargo");
-    let dir = std::path::Path::new(&root).join("static/i18n");
-    println!("cargo:rerun-if-changed={}", dir.display());
-    let mut files: Vec<String> = std::fs::read_dir(&dir)
-        .expect("static/i18n")
-        .filter_map(|e| e.ok()?.file_name().into_string().ok())
-        .filter(|n| n.ends_with(".json"))
-        .collect();
-    files.sort();
-    let mut names = String::from("const I18N_NAMES: &[&str] = &[\n");
+    let root = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").expect("set by cargo"));
+    let out = PathBuf::from(std::env::var("OUT_DIR").expect("set by cargo"));
+
+    let mut app = Vec::new();
+    for f in files(&root.join("static/js"), "js") {
+        println!("cargo:rerun-if-changed={}", f.display());
+        app.extend(std::fs::read(&f).unwrap_or_else(|e| panic!("{}: {e}", f.display())));
+    }
+    let app_js = out.join("app.js");
+    std::fs::write(&app_js, app).expect("write app.js");
+
+    let mut built = vec![("static/app.js".to_string(), app_js)];
+    for f in files(&root.join("static/i18n"), "json") {
+        println!("cargo:rerun-if-changed={}", f.display());
+        let name = f.file_name().expect("a file").to_string_lossy();
+        built.push((format!("static/i18n/{name}"), f.clone()));
+    }
+    let mut names = String::from("const BUILT_NAMES: &[&str] = &[\n");
     let mut bytes = String::from(
-        "#[cfg(not(feature = \"external-assets\"))]\nconst I18N_EMBEDDED: &[&[u8]] = &[\n",
+        "#[cfg(not(feature = \"external-assets\"))]\nconst BUILT_EMBEDDED: &[&[u8]] = &[\n",
     );
-    for f in &files {
-        let _ = writeln!(names, "    \"static/i18n/{f}\",");
+    for (name, path) in &built {
+        let _ = writeln!(names, "    {name:?},");
         let _ = writeln!(
             bytes,
-            "    include_bytes!(concat!(env!(\"CARGO_MANIFEST_DIR\"), \"/static/i18n/{f}\")),"
+            "    include_bytes!({:?}),",
+            path.display().to_string()
         );
     }
-    let out = std::env::var("OUT_DIR").expect("set by cargo");
-    std::fs::write(
-        std::path::Path::new(&out).join("i18n.rs"),
-        format!("{names}];\n{bytes}];\n"),
-    )
-    .expect("write i18n.rs");
+    std::fs::write(out.join("built.rs"), format!("{names}];\n{bytes}];\n"))
+        .expect("write built.rs");
 }

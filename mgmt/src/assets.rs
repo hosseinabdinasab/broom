@@ -14,17 +14,18 @@ macro_rules! assets {
         const EMBEDDED: &[&[u8]] = &[$(include_bytes!(concat!("../", $p))),*];
     };
 }
-// The translations (static/i18n/*.json), listed by build.rs: I18N_NAMES and, in a local build, I18N_EMBEDDED.
-include!(concat!(env!("OUT_DIR"), "/i18n.rs"));
+// static/app.js (from static/js/) and the translations (static/i18n/*.json), listed by build.rs: BUILT_NAMES and, in a
+// local build, BUILT_EMBEDDED.
+include!(concat!(env!("OUT_DIR"), "/built.rs"));
 
 /// Every asset's name.
 fn names() -> impl Iterator<Item = &'static str> {
-    NAMES.iter().chain(I18N_NAMES).copied()
+    NAMES.iter().chain(BUILT_NAMES).copied()
 }
 
 /// Language code → the language's own name ("_name" of its file).
 pub fn languages() -> std::collections::BTreeMap<String, String> {
-    I18N_NAMES
+    BUILT_NAMES
         .iter()
         .filter_map(|f| {
             let code = f.strip_prefix("static/i18n/")?.strip_suffix(".json")?;
@@ -42,7 +43,6 @@ assets!(
     "static/net-confirm.html",
     "static/net-confirm.js",
     "static/crypto.js",
-    "static/app.js",
     "static/app.css",
     "static/bootstrap.min.css",
     "static/bootstrap.bundle.min.js",
@@ -218,8 +218,8 @@ pub fn bytes(name: &str) -> &'static [u8] {
         return EMBEDDED[i];
     }
     #[cfg(not(feature = "external-assets"))]
-    if let Some(i) = I18N_NAMES.iter().position(|n| *n == name) {
-        return I18N_EMBEDDED[i];
+    if let Some(i) = BUILT_NAMES.iter().position(|n| *n == name) {
+        return BUILT_EMBEDDED[i];
     }
     LOADED
         .get()

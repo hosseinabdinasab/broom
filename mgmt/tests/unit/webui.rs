@@ -419,7 +419,8 @@ fn translations_match_the_keys() {
         }
     }
     for script in ["app.js", "login.js"] {
-        let js = std::fs::read_to_string(dir.join(script)).unwrap();
+        let js =
+            String::from_utf8_lossy(crate::assets::bytes(&format!("static/{script}"))).into_owned();
         for part in js.split("t('").skip(1) {
             // t('key', 'english') — not split(',') and friends
             if let Some((key, rest)) = part.split_once('\'')
