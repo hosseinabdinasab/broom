@@ -5,6 +5,8 @@ description: Settings of the Windows machines.
 
 [← Documentation](index.md)
 
+![Windows page](../images/ui/windows.webp)
+
 ## Guest user {#guest}
 
 The account and password customers use. Set it before preparing a Windows golden: it is baked in by the prep.

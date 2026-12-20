@@ -16,6 +16,10 @@ cafés, gaming centers and school labs, up to ~100 PCs per server
 
 ![Windows 11 client network-booted by Broom, with an iSCSI disk mounted as G:](images/client-games-disk.webp){: width="1280" height="720"}
 
+![VALORANT running on a Broom network-booted PC](images/diskless-valorant.webp){: width="1600" height="975"}
+
+![Two Broom golden SCSI disks on a diskless PC with FACEIT Anti-Cheat all green](images/diskless-faceit.webp){: width="823" height="655"}
+
 ## Guides
 
 - [Documentation](docs/index.md): the full reference — every page of the web admin and the `set-ip` command.

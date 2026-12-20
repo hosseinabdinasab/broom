@@ -23,6 +23,8 @@ Open `http://<server-ip>/`, enter the setup token and set the owner password.
 
 ## Server address {#address}
 
+![Network page: the Server address card](../images/ui/network.webp)
+
 **Network → Server address** shows the distribution and what manages its network, and sets a static IPv4 address
 (netplan, NetworkManager, systemd-networkd, ifupdown). Bond, bridge, VLAN and Wi-Fi interfaces are not supported.
 
@@ -54,6 +56,8 @@ The command waits for you to type `yes`. `--yes` skips that (no safety net); `--
 On XFS with reflink or btrfs, versions share their common data. On ext4 every version takes its full size.
 
 ## Live load and alerts {#load}
+
+![Server page: live load, services, disks](../images/ui/server.webp)
 
 The **Server** page shows load now and over the last 10 minutes (kept by the browser tab, one sample every 2 s),
 the services (DHCP, TFTP, iSCSI), and iSCSI sessions.

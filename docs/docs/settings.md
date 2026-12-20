@@ -5,6 +5,8 @@ description: Accounts, roles, HTTPS, boot menu, updates and backup.
 
 [← Documentation](index.md)
 
+![Settings page: accounts, roles, HTTPS, boot menu, updates](../images/ui/system.webp)
+
 ## Accounts and roles {#accounts}
 
 - **Owner:** everything. **Staff:** sees every page, uses Remote, wakes machines, saves or discards a games-disk

@@ -7,6 +7,8 @@ description: The machine list, power, display, groups, remote screens and diagno
 
 ## Machines {#machines}
 
+![Machines page: power, display and the list](../images/ui/machines.webp)
+
 State, image, health (CPU, RAM, temperatures, SMART, uptime, traffic) and license of each PC, with one filter per
 column.
 
@@ -17,6 +19,8 @@ column.
 - A PC that booted Windows without the reset is flagged "not reset".
 
 ## Devices {#devices}
+
+![Devices page](../images/ui/devices.webp)
 
 Add, import or export machines (CSV), set group and image in bulk, register new PCs with numbered names and their
 current IP, choose **Boots** and the Broom disk. Register a PC before its first Windows boot.
@@ -37,6 +41,8 @@ A wall of every Windows PC's screen (only the shown page streams). Click one to 
 the quality on a busy network. The PC shows no notice while watched: tell customers if your rules require it.
 
 ## Diagnostics {#diagnostics}
+
+![Diagnostics page](../images/ui/diagnostics.webp)
 
 The PC's next start runs hardware tests instead of its normal boot; results are kept as they arrive. Inventory, the
 power-on memory test and start-up messages are always included. Test one PC, or tick PCs and groups: PCs that are off

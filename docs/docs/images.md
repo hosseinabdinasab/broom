@@ -17,6 +17,8 @@ Set the guest user first ([Windows](windows.md#guest)): it is baked in.
 
 ## Upload and publish {#publish}
 
+![Images page: list, upload and prep commands](../images/ui/images.webp)
+
 **Images:** name, OS, cache (disk or RAM compressed), server disk, then the powered-off VM folder (only `.vmx` and
 `.vmdk` are sent) or one `.vmdk` / `.img` / `.zip`. **Create + Upload + Publish**.
 

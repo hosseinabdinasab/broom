@@ -7,6 +7,8 @@ description: DHCP, PXE, Secure Boot and DNS.
 
 ## DHCP and PXE {#dhcp}
 
+![Network page: DHCP, boot and DNS cards](../images/ui/network.webp)
+
 Pick one:
 
 - **Broom's DHCP server:** switch the router's DHCP off first, then turn Broom's on (interface, range, gateway,

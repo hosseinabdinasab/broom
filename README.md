@@ -43,6 +43,8 @@ labs, up to ~100 PCs per server (see [Sizing](#sizing)).
 | Server: live load and 10-minute charts | FACEIT Anti-Cheat: Secure Boot, TPM, HVCI all pass |
 | ![Broom iPXE boot menu with the Capture / deploy entry](docs/images/boot-menu.png) | ![Broom Capture on a client: owner sign-in, disk and partitions read, upload under way](docs/images/capture.png) |
 | Boot menu with **[C] Capture / deploy** | Capturing a PC's disk as an image |
+| ![VALORANT running on a Broom network-booted PC](docs/images/diskless-valorant.webp) | ![Two Broom golden SCSI disks on a diskless PC with FACEIT Anti-Cheat all green](docs/images/diskless-faceit.webp) |
+| VALORANT on a Broom client | Diskless PC: Broom disks over iSCSI, FACEIT checks green |
 
 ## How it works
 
