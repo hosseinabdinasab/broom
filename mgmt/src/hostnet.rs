@@ -1156,6 +1156,174 @@ async fn rollback_web(State(st): State<SharedState>) -> Result<Json<serde_json::
     Ok(Json(serde_json::json!({"ok": true})))
 }
 
+// ---------- command line ----------
+
+const USAGE: &str = "usage: bootrom-mgmt set-ip --iface ens18 --ip 10.0.0.5/24 --gateway 10.0.0.1 [--dns 10.0.0.1,8.8.8.8] \
+                     [--yes] [--timeout 60] | --status | --rollback";
+
+#[derive(Debug, PartialEq)]
+pub(crate) enum CliCmd {
+    Apply { want: Want, yes: bool, timeout: u64 },
+    /// The timer's: roll back if nobody confirmed in time.
+    RollbackDue { home: PathBuf },
+    Rollback,
+    Status,
+}
+
+pub(crate) fn parse_cli(args: &[String]) -> Result<CliCmd, String> {
+    let has = |f: &str| args.iter().any(|a| a == f);
+    let flag = |f: &str| {
+        args.iter()
+            .position(|a| a == f)
+            .and_then(|i| args.get(i + 1))
+            .map(String::as_str)
+    };
+    if has("--status") {
+        return Ok(CliCmd::Status);
+    }
+    if has("--rollback-due") {
+        let home = flag("--home").ok_or("--rollback-due needs --home")?.into();
+        return Ok(CliCmd::RollbackDue { home });
+    }
+    if has("--rollback") {
+        return Ok(CliCmd::Rollback);
+    }
+    let need = |f: &str| flag(f).ok_or_else(|| format!("{f} is missing\n{USAGE}"));
+    let ip4 = |s: &str| {
+        s.trim()
+            .parse::<Ipv4Addr>()
+            .map_err(|_| format!("{s:?} is not an IPv4 address"))
+    };
+    let (ip, prefix) = need("--ip")?
+        .split_once('/')
+        .ok_or("--ip needs the /prefix, e.g. 10.0.0.5/24")?;
+    let want = Want {
+        iface: need("--iface")?.to_string(),
+        ip: ip4(ip)?,
+        prefix: prefix.parse().map_err(|_| format!("{prefix:?} is not a prefix"))?,
+        gateway: ip4(need("--gateway")?)?,
+        dns: flag("--dns")
+            .unwrap_or("")
+            .split(',')
+            .filter(|s| !s.trim().is_empty())
+            .map(ip4)
+            .collect::<Result<_, _>>()?,
+    };
+    let timeout = match flag("--timeout") {
+        Some(t) => t
+            .parse()
+            .ok()
+            .filter(|t| (10..=600).contains(t))
+            .ok_or("--timeout: 10–600 seconds")?,
+        None => default_timeout(false),
+    };
+    Ok(CliCmd::Apply {
+        want,
+        yes: has("--yes"),
+        timeout,
+    })
+}
+
+fn print_status(sys: &dyn Sys, iface: &str) {
+    let d = distro(sys);
+    println!("Distribution: {} ({} {})", d.name, d.id, d.version);
+    println!("Interface:    {iface}");
+    match iface_kind_ok(sys, iface).and_then(|()| detect(sys, iface)) {
+        Ok(b) => println!("Managed by:   {} — setting the address is supported", b.name()),
+        Err(e) => println!("Not supported: {e}"),
+    }
+    let (addr, gateway) = current(sys, iface);
+    let show = |v: Option<String>| v.unwrap_or_else(|| "none".into());
+    println!("Address:      {}", show(addr.map(|(a, p)| format!("{a}/{p}"))));
+    println!("Gateway:      {}", show(gateway.map(|g| g.to_string())));
+    if let Some(p) = pending(sys, crate::home()) {
+        println!(
+            "Waiting:      {} to be confirmed, {} s left",
+            p.want.ip,
+            p.deadline.saturating_sub(now())
+        );
+    }
+    if let Some(l) = last(sys, crate::home()) {
+        println!("Last change:  {}{}", if l.ok { "kept " } else { "" }, l.text);
+    }
+}
+
+/// Broom's own settings, as the web's confirm does it (the service takes them at its next DHCP restart).
+fn follow_cli(w: &Want) -> Result<(), String> {
+    let database = crate::db::open(&crate::db::url())?;
+    let keys = follow(&database.get_config("dhcp_iface", ""), w);
+    if keys.is_empty() || database.get_config("dhcp_server_ip", "").is_empty() {
+        return Ok(()); // not set up yet: setup detects the new address itself
+    }
+    for (k, v) in &keys {
+        database.set_config(k, v)?;
+    }
+    println!("Broom's server IP set to {}: restart it (systemctl restart bootrom-mgmt).", w.ip);
+    Ok(())
+}
+
+/// The line typed within `seconds`, if any.
+fn answer(seconds: u64) -> Option<String> {
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let mut line = String::new();
+        if std::io::stdin().read_line(&mut line).is_ok() {
+            let _ = tx.send(line);
+        }
+    });
+    rx.recv_timeout(std::time::Duration::from_secs(seconds)).ok()
+}
+
+fn run_cli(cmd: CliCmd) -> Result<(), String> {
+    let sys = RealSys;
+    let home = crate::home();
+    if cmd == CliCmd::Status {
+        let iface = crate::setup::detect_iface_ip().0.unwrap_or_default();
+        print_status(&sys, &iface);
+        return Ok(());
+    }
+    if !crate::preflight::is_root() {
+        return Err("root required: sudo bootrom-mgmt set-ip …".into());
+    }
+    match cmd {
+        CliCmd::Status => Ok(()),
+        CliCmd::RollbackDue { home } => rollback_due(&sys, &home, now()),
+        CliCmd::Rollback => rollback(&sys, home, now(), "given up by the administrator"),
+        CliCmd::Apply { want, yes, timeout } => {
+            validate(&want, None)?;
+            check(&sys, home, &want)?;
+            let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+            let token = crate::auth::random_token();
+            let p = apply(&sys, home, &exe.display().to_string(), &want, timeout, now(), &token)?;
+            println!("Applied through {} (previous files in {}).", p.backend.name(), p.backup.display());
+            if !yes {
+                println!(
+                    "Reachable at {}? Type yes within {timeout} s to keep it (else it is rolled back):",
+                    want.ip
+                );
+                if answer(timeout).is_none_or(|a| a.trim() != "yes") {
+                    rollback(&sys, home, now(), "not confirmed on the terminal")?;
+                    return Err("rolled back".into());
+                }
+            }
+            confirm(&sys, home, &token, now())?;
+            println!("Kept: {}/{} on {}.", want.ip, want.prefix, want.iface);
+            follow_cli(&want)
+        }
+    }
+}
+
+/// `bootrom-mgmt set-ip …`
+pub fn cli(args: &[String]) -> ! {
+    match parse_cli(args).and_then(run_cli) {
+        Ok(()) => std::process::exit(0),
+        Err(e) => {
+            eprintln!("set-ip: {e}");
+            std::process::exit(1);
+        }
+    }
+}
+
 #[cfg(test)]
 #[path = "../tests/unit/hostnet.rs"]
 mod tests;

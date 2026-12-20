@@ -1,5 +1,21 @@
 <section id="page-network">
   <div class="d-flex flex-wrap align-items-baseline gap-3 mb-4"><h1 class="h4 mb-0">Network</h1></div>
+  <div class="card card-body mb-3" data-owner>
+    <h2 class="h6 text-uppercase text-body-secondary mb-3">Server address</h2>
+    <dl class="row small mb-3">
+      <dt class="col-sm-2">Distribution</dt><dd class="col-sm-10 mb-1" id="host_distro">—</dd>
+      <dt class="col-sm-2">Network manager</dt><dd class="col-sm-10 mb-0" id="host_backend">—</dd>
+    </dl>
+    <div class="d-flex flex-wrap gap-3 align-items-end">
+      <div><label class="form-label small mb-1" for="host_iface">Interface</label><input class="form-control form-control-sm" id="host_iface" size="8"></div>
+      <div><label class="form-label small mb-1" for="host_ip">IP / prefix</label><input class="form-control form-control-sm mono" id="host_ip" size="18" placeholder="10.0.0.5/24"></div>
+      <div><label class="form-label small mb-1" for="host_gateway">Gateway</label><input class="form-control form-control-sm mono" id="host_gateway" size="15"></div>
+      <div><label class="form-label small mb-1" for="host_dns">DNS</label><input class="form-control form-control-sm mono" id="host_dns" size="24"></div>
+      <button class="btn btn-sm btn-primary" id="host_apply" data-click="applyHostIp">Apply</button>
+      <button class="btn btn-sm btn-outline-danger" id="host_rollback" data-click="rollbackHostIp" hidden>Roll back now</button>
+    </div>
+    <div class="small mt-2"><span id="host_msg" class="msg"></span></div>
+  </div>
   <div class="card card-body mb-3">
     <h2 class="h6 text-uppercase text-body-secondary mb-3">DHCP settings</h2>
     <div class="d-flex flex-wrap gap-3 align-items-end">

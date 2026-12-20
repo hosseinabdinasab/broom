@@ -879,7 +879,35 @@ async function saveDnsGate(){const m=document.getElementById('dnsg_msg');
     grace_min:+v('dns_grace'),exempt_ips:document.getElementById('dns_ips').value,
     exempt_groups:[...document.querySelectorAll('#dns_groups input:checked')].map(e=>e.value)};
   try{const r=await j('/api/dns',mk(body));say(m,' ✓ '+(r.status||'saved'));}catch(e){say(m,' ✗ '+e.message);}loadDnsGate();}
-async function loadDhcp(){loadDnsGate();const c=await j('/api/dhcp');
+// This server's own static address (hostnet.rs).
+let hostTimeout=60;
+const hv=id=>document.getElementById(id).value.trim();
+async function loadHostIp(){const m=document.getElementById('host_msg');if(!m||document.body.dataset.role!=='owner')return;
+  let h;try{h=await j('/api/hostnet');}catch(e){say(m,'✗ '+e.message);return;}
+  const d=h.distro;hostTimeout=h.timeout;
+  document.getElementById('host_distro').textContent=d.name||d.id||'unknown';
+  document.getElementById('host_backend').textContent=h.supported?h.backend:h.error;
+  const set=(id,val)=>{document.getElementById(id).value=val;};
+  set('host_iface',h.iface);set('host_ip',h.ip?h.ip+'/'+h.prefix:'');set('host_gateway',h.gateway||'');set('host_dns',(h.dns||[]).join(', '));
+  document.getElementById('host_apply').disabled=!h.supported||!!h.pending;
+  document.getElementById('host_rollback').hidden=!h.pending;
+  if(h.pending)say(m,`⏳ ${h.pending.want.ip}: ${h.pending.left} s to confirm`);
+  else if(h.last)say(m,(h.last.ok?'✓ ':'✗ ')+h.last.text);}
+async function applyHostIp(){const m=document.getElementById('host_msg');
+  const [ip,prefix]=hv('host_ip').split('/');
+  if(!prefix){say(m,'✗ IP / prefix, e.g. 10.0.0.5/24');return;}
+  const body={iface:hv('host_iface'),ip,prefix:+prefix,gateway:hv('host_gateway'),dns:hv('host_dns').split(/[\s,]+/).filter(Boolean)};
+  if(!await sure(`Set this server's address to ${ip}/${prefix}? Without a confirmation from the new address within ${hostTimeout} s it is rolled back.`))return;
+  let r;try{r=await j('/api/hostnet/apply',mk(body));}catch(e){say(m,'✗ '+e.message);return;}
+  document.getElementById('host_apply').disabled=true;
+  say(m,'⏳ Applying…');
+  // The server applies a second after its reply; give the network time to come up again.
+  await new Promise(res=>setTimeout(res,6000));
+  if(!r.same_ip){m.innerHTML=`<a href="${esc(r.url)}">Confirm at ${esc(ip)}</a>`;location.href=r.url;return;}
+  try{await j('/api/hostnet/confirm',mk({token:r.token}));}catch(e){toast(e.message,true);}
+  loadHostIp();}
+async function rollbackHostIp(){try{await j('/api/hostnet/rollback',mk({}));}catch(e){toast(e.message,true);}loadHostIp();}
+async function loadDhcp(){loadHostIp();loadDnsGate();const c=await j('/api/dhcp');
   ['mode','iface','server_ip','subnet','netmask','range_start','range_end','gateway'].forEach(k=>{const e=document.getElementById('dhcp_'+k);if(e)e.value=c[k]||'';});
   for(const k of ['ipxe_signed','strict_reset','rapid_commit','ipxe_fast','authoritative','send_hostname']){const e=document.getElementById('dhcp_'+k);if(e)e.checked=!!c[k];}
   setDns(c.dns);
@@ -1989,7 +2017,7 @@ const ACTIONS={
   loadDrivers,uploadDriver,saveDrvTargets,delDriver,
   loadGroups,editGroup,closeGroup,saveGroup,createGroup,renameGroup,deleteGroup,saveNewMachines,
   loadServer,loadBench,loadBenchHist,logsReload,logsFollow,logsSearch,benchServer,benchRequest:()=>benchAsk(false),benchCancel:()=>benchAsk(true),bSelAll,
-  applyDhcp,savePw,saveCafe,updCheck,updNow,updTag,updAuto,updSchedule,updUnschedule,updDismiss,setTimeout_,setPcMenu,tlsOn,tlsUpload,tlsSelfSigned,setZramReserve,setAlert,setSsd,gsMode,setGoldenStreams,logout,
+  applyDhcp,applyHostIp,rollbackHostIp,savePw,saveCafe,updCheck,updNow,updTag,updAuto,updSchedule,updUnschedule,updDismiss,setTimeout_,setPcMenu,tlsOn,tlsUpload,tlsSelfSigned,setZramReserve,setAlert,setSsd,gsMode,setGoldenStreams,logout,
   remoteTo,rmGo,rmConnect,rmClose,rmBack,rmWallSize,rmWallFilter,rmWallPrev,rmWallNext,rmQuality,rmFull,rmSas,rmWin,rmAltTab,rmPaste,loadRemote,
 };
 

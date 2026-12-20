@@ -532,3 +532,33 @@ fn dhcp_settings_follow_only_their_interface() {
     );
     assert_eq!(follow("", &w), k);
 }
+
+// ---------- Task 5: command line ----------
+
+fn args(s: &str) -> Vec<String> {
+    s.split_whitespace().map(str::to_string).collect()
+}
+
+#[test]
+fn cli_parses() {
+    let a = args("bootrom-mgmt set-ip --iface ens18 --ip 10.0.0.5/24 --gateway 10.0.0.1 --dns 10.0.0.1,8.8.8.8");
+    assert_eq!(
+        parse_cli(&a),
+        Ok(CliCmd::Apply { want: want(), yes: false, timeout: 60 })
+    );
+    let a = args("x set-ip --iface ens18 --ip 10.0.0.5/24 --gateway 10.0.0.1 --yes --timeout 30");
+    assert_eq!(
+        parse_cli(&a),
+        Ok(CliCmd::Apply { want: Want { dns: vec![], ..want() }, yes: true, timeout: 30 })
+    );
+    let e = parse_cli(&args("x set-ip --iface ens18 --ip 10.0.0.5 --gateway 10.0.0.1")).unwrap_err();
+    assert!(e.contains("/prefix"), "{e}");
+    assert!(parse_cli(&args("x set-ip --ip 10.0.0.5/24")).is_err());
+    assert_eq!(
+        parse_cli(&args("x set-ip --rollback-due --home /x")),
+        Ok(CliCmd::RollbackDue { home: "/x".into() })
+    );
+    assert_eq!(parse_cli(&args("x set-ip --rollback")), Ok(CliCmd::Rollback));
+    assert_eq!(parse_cli(&args("x set-ip --status")), Ok(CliCmd::Status));
+    assert!(parse_cli(&args("x set-ip")).is_err());
+}

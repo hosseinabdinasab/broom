@@ -415,6 +415,7 @@ async fn main() {
     let args: Vec<String> = std::env::args().collect();
     match args.get(1).map(String::as_str) {
         Some("install-service") => setup::install_service(&args),
+        Some("set-ip") => hostnet::cli(&args), // this server's static IP, from a terminal
         Some("build-stage") => winstage::build_bundle(&args), // CI: the Windows stage bundle
         Some("iscsid") => iscsid::run(&args).await, // the iSCSI target daemon (started by iscsi.rs)
         Some("pack-assets") => assets::pack(&args), // CI: broom-assets.zip for the release binary
