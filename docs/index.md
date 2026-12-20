@@ -18,6 +18,7 @@ cafés, gaming centers and school labs, up to ~100 PCs per server
 
 ## Guides
 
+- [Documentation](docs/index.md): the full reference — every page of the web admin and the `set-ip` command.
 - [User guide](user-guide.md): step by step, from an empty server to a room in daily use — network boot, server
   disks, goldens, PCs, versions and rollback, games disks, drivers, remote, backup, troubleshooting.
 - [Diskless boot Windows 11 with Broom](windows-11-diskless-boot.md): how it works, from an empty server to a room

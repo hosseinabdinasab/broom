@@ -126,7 +126,7 @@ journalctl -u bootrom-mgmt -f            # shows the one-time setup token
 ```
 
 A fixed server address: `sudo ./bootrom-mgmt set-ip --iface ens18 --ip 10.0.0.5/24 --gateway 10.0.0.1` (or **Network → Server
-address** on the web); not confirmed in time, it is rolled back ([user guide](docs/user-guide.md#server-address)).
+address** on the web); not confirmed in time, it is rolled back ([documentation](https://broom.hainth.edu.vn/docs/server.html#address)).
 
 **Who built it:** the checksum only proves the download is whole. Every release file also carries a signed build
 provenance (GitHub artifact attestation, Sigstore): `gh attestation verify bootrom-mgmt --repo morningstar-sudo/broom`
