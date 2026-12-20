@@ -31,8 +31,8 @@ jobs:
   audit:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: taiki-e/install-action@v2
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: taiki-e/install-action@8ec25d6ca4de8cb6c8261af8377a9b9bab4fa112 # v2
         with:
           tool: cargo-audit
       - name: cargo audit
@@ -44,14 +44,14 @@ jobs:
   winpe:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Compile broom-report.exe
         run: |
           sudo apt-get update -q
           sudo apt-get install -y -q gcc-mingw-w64-x86-64
           bash mgmt/winpe/build.sh "$PWD/broom-report.exe"
           file broom-report.exe | grep -q 'PE32+ executable' || { echo "not a 64-bit Windows program" >&2; exit 1; }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: broom-report
           path: broom-report.exe
@@ -63,7 +63,7 @@ jobs:
   fw:
     runs-on: windows-2022
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Compile broom-fw.dll
         run: |
           & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:library /optimize+ /out:broom-fw.dll mgmt\scripts\broom-fw.cs
@@ -71,7 +71,7 @@ jobs:
           # The Remote agent (vnc.rs): a window-less exe broom-watch.ps1 starts as SYSTEM in the console session.
           & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /unsafe /target:winexe /optimize+ /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:System.Management.dll /out:broom-vnc.exe mgmt\scripts\broom-vnc.cs
           if ($LASTEXITCODE -ne 0) { exit 1 }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: broom-fw
           path: |
@@ -89,7 +89,7 @@ jobs:
     outputs:
       tag: ${{ steps.tag.outputs.name }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       # Release tag = the push time, ISO 8601 in UTC with "-" for ":" (git refuses ":" in a tag), e.g. 2026-09-19T17-05-25Z:
       # the same on a re-run of that push, so a re-run updates its release instead of making another. Manual runs / pull
       # requests (no release): the build time. The release title and the binary's version (BROOM_VERSION) are the same.
@@ -110,7 +110,7 @@ jobs:
       - name: Rust toolchain
         working-directory: mgmt
         run: rustup show active-toolchain || rustup toolchain install
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           workspaces: mgmt -> target
       - name: Build (release, musl)
@@ -120,7 +120,7 @@ jobs:
         run: |
           cargo build --release --target x86_64-unknown-linux-musl --features external-assets
           cp target/x86_64-unknown-linux-musl/release/bootrom-mgmt bootrom-mgmt
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: release-bin
           path: mgmt/bootrom-mgmt
@@ -134,7 +134,7 @@ jobs:
       # build.sh defaults to ~/broom-target; keep it inside the workspace so rust-cache can restore it.
       CARGO_TARGET_DIR: ${{ github.workspace }}/mgmt/target
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       # iPXE: gcc/make/perl + liblzma (util/zbin). mgmt: musl-gcc for the bundled SQLite C code.
       # Unit tests use mkfs.ext4 / sfdisk / tar (already on the runner); busybox-initramfs = the shell the Windows
@@ -152,7 +152,7 @@ jobs:
         working-directory: mgmt
         run: rustup show active-toolchain || rustup toolchain install
 
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           workspaces: mgmt -> target
 
@@ -167,7 +167,7 @@ jobs:
 
       # snponly.efi + undionly.kpxe are upstream iPXE at IPXE_COMMIT + patches/ (+ bios.ipxe), built by ipxe/build.sh:
       # the same inputs give the same files → kept between runs, built only when one of them changes.
-      - uses: actions/cache@v4
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         id: ipxe
         with:
           path: |
@@ -190,7 +190,7 @@ jobs:
         working-directory: mgmt
         run: cargo clippy --all-targets -- -D warnings
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: debug-bin
           path: |
@@ -207,7 +207,7 @@ jobs:
     needs: test
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Stage inputs
         id: stagekey
         run: |
@@ -219,12 +219,12 @@ jobs:
           base="busybox-initramfs coreutils tar gzip util-linux kmod klibc-utils libc6"
           v=$(apt-cache show --no-all-versions $pkgs $base | grep -E '^(Package|Version):' | sha256sum | cut -c1-16)
           echo "key=stage-$ImageOS-$ImageVersion-$v-${{ hashFiles('mgmt/scripts/stage.sh', 'mgmt/scripts/stage-hook.sh', 'mgmt/src/winstage/stage.rs', 'mgmt/src/archive.rs') }}" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@v4
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         id: stagecache
         with:
           path: stage-out/broom-stage.tar.gz
           key: ${{ steps.stagekey.outputs.key }}
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         if: steps.stagecache.outputs.cache-hit != 'true'
         with:
           name: debug-bin
@@ -246,7 +246,7 @@ jobs:
       - name: Stage sha256
         run: |
           echo "broom-stage.tar.gz sha256 $(sha256sum stage-out/broom-stage.tar.gz | cut -d' ' -f1) (cached: ${{ steps.stagecache.outputs.cache-hit == 'true' }})"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: stage
           path: stage-out/broom-stage.tar.gz
@@ -262,7 +262,7 @@ jobs:
       id-token: write # the attestations below are signed with this run's OIDC identity (Sigstore, no key to keep)
       attestations: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           path: in
       # The release tag, made by release-bin (it is also the binary's version).
@@ -323,7 +323,7 @@ jobs:
           ! readelf -l dist/bootrom-mgmt | grep -q INTERP || { echo "bootrom-mgmt is not static" >&2; exit 1; }
           echo "all files there and pinned"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: bootrom-mgmt-${{ github.sha }}
           path: |
@@ -339,7 +339,7 @@ jobs:
       # `gh attestation verify bootrom-mgmt --repo semi-system/broom` (README → Quick start).
       - name: Attest
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        uses: actions/attest-build-provenance@v2
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2
         with:
           subject-path: |
             mgmt/dist/bootrom-mgmt
@@ -353,7 +353,7 @@ jobs:
       # GITHUB_TOKEN does not start another workflow run.
       - name: Release
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
           tag_name: ${{ steps.tag.outputs.name }}
           target_commitish: ${{ github.sha }}

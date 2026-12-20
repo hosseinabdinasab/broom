@@ -76,6 +76,7 @@ main() {
   [ -n "$want" ] || die "SHA256SUMS has no line for bootrom-mgmt"
   got="$(sha256sum "$tmp/bootrom-mgmt" | cut -d' ' -f1)"
   [ "$got" = "$want" ] || die "sha256 of the download is $got, the release lists $want — not installing"
+  # shellcheck disable=SC2337  # 4 bytes are written before grep can close the pipe; a miss only refuses the install
   head -c 4 "$tmp/bootrom-mgmt" | grep -q 'ELF' || die "the download is not an executable"
   say "sha256 ok ($got)"
   say "(the checksum proves the file is whole, not who built it — see --verify)"

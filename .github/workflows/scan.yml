@@ -16,7 +16,7 @@ jobs:
   scan:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       # Preinstalled on the runner. Exit 1 = findings; anything higher is a broken scan and fails the job.
       - name: ShellCheck
@@ -26,18 +26,24 @@ jobs:
           git ls-files -z '*.sh' | xargs -0 shellcheck -f json1 > scan/shellcheck.json || rc=$?
           [ -s scan/shellcheck.json ] && { [ "$rc" = 0 ] || [ "$rc" = 1 ] || [ "$rc" = 123 ]; }
 
+      # Rules excluded below are reminders, not findings: the reasons are in .github/scan-ignores.md.
       - name: Semgrep
         run: |
           pipx run semgrep==1.146.0 scan --metrics=off --json --output scan/semgrep.json \
             --config p/default --config p/javascript --config p/rust --config p/github-actions \
-            --exclude novnc --exclude '*.min.js' --exclude 'mgmt/ipxe'
+            --exclude novnc --exclude '*.min.js' --exclude 'mgmt/ipxe' \
+            --exclude-rule rust.lang.security.unsafe-usage.unsafe-usage \
+            --exclude-rule rust.lang.security.current-exe.current-exe \
+            --exclude-rule rust.lang.security.args.args \
+            --exclude-rule rust.lang.security.args-os.args-os \
+            --exclude-rule rust.lang.security.temp-dir.temp-dir
 
       - name: Report
         run: |
           python3 -I .github/scripts/scan_report.py scan/shellcheck.json scan/semgrep.json > scan/code-scan-report.md
           cat scan/code-scan-report.md >> "$GITHUB_STEP_SUMMARY"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: code-scan-report

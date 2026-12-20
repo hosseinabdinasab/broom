@@ -253,6 +253,7 @@ if [ -n "$disk" ]; then
   # p1/p2 not Windows' = a Linux-only layout (no room for Windows then) → laid out again (only broom data on it).
   # Laid out by a Linux boot → Windows' partitions are there, just not formatted yet.
   # The firmware switched between UEFI and legacy BIOS → laid out again for it too (GPT ↔ MBR).
+  # shellcheck disable=SC2046  # part() prints one /dev name (no spaces or globs)
   if ! fwtable $disk; then log "/dev/$disk is laid out for the other firmware mode (UEFI/BIOS) -> laid out again"; NEWDISK=1
   elif [ "$(pn $disk 1)" != BROOMEFI ] || [ "$(pn $disk 2)" != BROOMWIN ]; then NEWDISK=1
   elif [ "$(lbl $(part $disk 2))" != BROOMWIN ]; then FORMAT=1; fi
@@ -316,7 +317,7 @@ rm -f /run/broom-agent.key
 #    set works in either place. active.txt = the image at the top; every step can simply run again after a power cut.
 #    img.<image>/.parked = when it was parked = its last use (the oldest goes first when space runs out).
 IMGSET="golden.vhdx golden.sha256 base.vhdx base.open drvs.vhdx drvs.sig base.host base.lic base-template.vhdx child-template.vhdx child-template.off efi.tar.gz bios.tar.gz"
-cd $B
+cd $B || die "cannot enter $B"
 act=$(cat active.txt 2>/dev/null)
 case "$act" in ''|*[!A-Za-z0-9_-]*) act=$NAME;; esac   # a disk from before image folders: the top set is this image's
 if [ "$act" != "$NAME" ]; then
@@ -539,12 +540,14 @@ vhdx_guid(){
   for o in 65536 131072; do
     [ "$(dd if=$f bs=1 skip=$o count=4 2>/dev/null)" = head ] || continue
     # SequenceNumber u64 LE → number (od -tx1 only: busybox od may lack -tu8).
+    # shellcheck disable=SC2046  # splitting od's bytes into $1..$8 is the point
     set -- $(od -An -tx1 -j $((o+8)) -N8 $f)
     [ $# -eq 8 ] || continue
     s=$((0x$8$7$6$5$4$3$2$1))
     [ "$s" -gt "$best" ] || continue
     best=$s; g=""
     [ "$(od -An -tx1 -j $((o+48)) -N16 $f | tr -d ' \n')" = 00000000000000000000000000000000 ] || continue
+    # shellcheck disable=SC2046  # splitting od's bytes into $1..$16 is the point
     set -- $(od -An -tx1 -j $((o+32)) -N16 $f)
     g="{$4$3$2$1-$6$5-$8$7-$9${10}-${11}${12}${13}${14}${15}${16}}"
   done
@@ -562,7 +565,7 @@ patch16(){
 }
 
 # 2. base/child state machine.
-cd $B
+cd $B || die "cannot enter $B"
 # first.pending + base.ok while a base already exists = not written by a base build (the guest is a local admin and
 # can write BROOMWIN): committing would make the reset child (parent .\base.vhdx) the base → base points at itself
 # and Windows never boots again. Ignore them.
@@ -697,6 +700,7 @@ extract_drivers(){
 # the disk, not the page cache) + zeros downloaded from the server, both timed; the results go back to the server.
 # GNU dd by path (busybox runs its own applet first). NO $((...)) on these numbers → awk. A function with local
 # variables: this script's globals ($disk = the Broom SSD!) must not be touched.
+# shellcheck disable=SC3043  # 'local': busybox ash (the stage's shell) has it
 bench(){
   local t0 t1 bytes rd dl
   [ -n "$MAC" ] && [ -f golden.vhdx ] || return 0
