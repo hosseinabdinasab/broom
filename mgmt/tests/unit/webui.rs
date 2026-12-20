@@ -472,3 +472,46 @@ fn languages_are_listed_from_the_folder() {
     assert_eq!(l.get("en").map(String::as_str), Some("English"));
     assert_eq!(l.get("vi").map(String::as_str), Some("Tiếng Việt"));
 }
+
+/// A button names its function in data-click / data-change / data-input (or act('name', …)): each must be in ACTIONS,
+/// else clicking it does nothing at all.
+#[test]
+fn every_action_is_registered() {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("static");
+    let js = String::from_utf8_lossy(crate::assets::bytes("static/js/app.js")).into_owned();
+    let table = js
+        .split_once("const ACTIONS={")
+        .and_then(|(_, r)| r.split_once("\n};"))
+        .expect("ACTIONS table")
+        .0;
+    let word = |c: char| c.is_ascii_alphanumeric() || c == '_';
+    // Every entry starts with its name: `name,` | `name: …` | `name(…){…}` (comments dropped first).
+    let bare: String = table
+        .lines()
+        .map(|l| l.split_once("// ").map_or(l, |(code, _)| code))
+        .collect::<Vec<_>>()
+        .join("\n");
+    let known: std::collections::BTreeSet<String> = bare
+        .split(',')
+        .map(|e| e.trim().chars().take_while(|&c| word(c)).collect())
+        .collect();
+    let mut sources = vec![js.clone()];
+    for f in std::fs::read_dir(&dir).unwrap() {
+        let p = f.unwrap().path();
+        if p.extension().is_some_and(|e| e == "html") {
+            sources.push(std::fs::read_to_string(p).unwrap());
+        }
+    }
+    let mut missing = std::collections::BTreeSet::new();
+    for s in &sources {
+        for start in ["data-click=\"", "data-change=\"", "data-input=\"", "act('"] {
+            for part in s.split(start).skip(1) {
+                let name: String = part.chars().take_while(|&c| word(c)).collect();
+                if !name.is_empty() && !known.contains(&name) {
+                    missing.insert(name);
+                }
+            }
+        }
+    }
+    assert!(missing.is_empty(), "not in ACTIONS: {missing:?}");
+}
