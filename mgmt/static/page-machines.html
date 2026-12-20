@@ -1,16 +1,11 @@
 <section id="page-machines">
-  <div class="d-flex flex-wrap align-items-baseline gap-3 mb-4"><h1 class="h4 mb-0">Machines</h1>
-    <span class="flex-grow-1"></span><button class="btn btn-sm btn-outline-secondary" data-click="loadStatus"><svg class="ic" aria-hidden="true"><use href="/icons.svg#refresh"/></svg> Refresh</button></div>
-  <div class="card card-body mb-3">
-    <h2 class="h6 text-uppercase text-body-secondary mb-3">Machine list</h2>
-    <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
-      <button class="btn btn-sm btn-outline-secondary" data-click="clearMFilters">Clear filters</button>
-      <a class="btn btn-sm btn-outline-secondary" data-owner href="/api/machines/inventory.csv" download title="Every machine's hardware list (sent by its Broom agent), one row each">Hardware CSV</a>
-      <span class="flex-grow-1"></span>
-      <span id="m_count" class="msg"></span>
-    </div>
-    <!-- Power (power.rs): turn on = Wake-on-LAN; restart / shut down / cancel go to the PC's Broom agent. -->
-    <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
+  <div class="d-flex flex-wrap align-items-center gap-2 mb-4"><h1 class="h4 mb-0 me-auto">Machines</h1>
+    <a class="btn btn-sm btn-outline-secondary" href="https://broom.hainth.edu.vn/docs/machines.html#machines" target="_blank" rel="noopener">Docs</a>
+    <button class="btn btn-sm btn-outline-secondary" data-click="loadStatus" title="Refresh" aria-label="Refresh"><svg class="ic" aria-hidden="true"><use href="/icons.svg#refresh"/></svg></button></div>
+  <div class="row g-3 mb-3">
+  <div class="col-xl-7"><div class="card card-body h-100">
+    <h2 class="h6 text-uppercase text-body-secondary mb-3">Power</h2>
+    <div class="d-flex flex-wrap gap-2 align-items-center">
       <span id="m_sel" class="msg">0 selected</span>
       <button class="btn btn-sm btn-outline-secondary" data-perm="wake" data-click="mPower" data-args='["on"]' title="Wake-on-LAN (it must be on in the PC's firmware)">Turn on</button>
       <button class="btn btn-sm btn-outline-warning" data-perm="power" data-click="mPower" data-args='["restart"]' title="Through the PC's Broom agent: a countdown and your message on its screen">Restart</button>
@@ -24,9 +19,10 @@
       <input class="form-control form-control-sm" style="max-width:22rem" id="m_pmsg" maxlength="200" placeholder="message on the PC's screen (optional)">
       <span id="m_pres" class="msg"></span>
     </div>
-    <!-- Display (display.rs): resolution + refresh, applied by the agent at every start. -->
-    <div class="d-flex flex-wrap gap-2 align-items-center mb-3" data-owner>
-      <span class="small text-body-secondary">Display</span>
+  </div></div>
+  <div class="col-xl-5" data-owner><div class="card card-body h-100">
+    <h2 class="h6 text-uppercase text-body-secondary mb-3">Display</h2>
+    <div class="d-flex flex-wrap gap-2 align-items-center">
       <label class="visually-hidden" for="m_dres">Resolution</label>
       <select class="form-select form-select-sm w-auto" id="m_dres" data-change="mDispRes" title="The resolutions these machines' monitors offer (their Broom agents' hardware lists)"></select>
       <label class="visually-hidden" for="m_dhz">Refresh rate</label>
@@ -35,6 +31,16 @@
       <label class="visually-hidden" for="m_dgrp">Group</label>
       <select class="form-select form-select-sm w-auto" id="m_dgrp"></select>
       <button class="btn btn-sm btn-outline-secondary" data-click="mDisplay" data-args='["grp"]' title="Every machine of the group without its own setting, new ones too">Set for group</button>
+    </div>
+  </div></div>
+  </div>
+  <div class="card card-body mb-3">
+    <h2 class="h6 text-uppercase text-body-secondary mb-3">Machine list</h2>
+    <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
+      <button class="btn btn-sm btn-outline-secondary" data-click="clearMFilters">Clear filters</button>
+      <a class="btn btn-sm btn-outline-secondary" data-owner href="/api/machines/inventory.csv" download title="Every machine's hardware list, one row each">Hardware CSV</a>
+      <span class="flex-grow-1"></span>
+      <span id="m_count" class="msg"></span>
     </div>
     <div class="table-responsive"><table class="table table-sm table-hover align-middle" id="machines">
       <thead><tr><th><input type="checkbox" class="form-check-input" id="m_selall" data-change="mSelAll" title="Select every registered machine the filters show (all pages)" aria-label="Select all"></th><th>Hostname</th><th title="free-text group — driver packages can target a group (Drivers page)">Group</th><th>IP</th><th>MAC</th><th>Status</th><th title="Windows license key: armed = handed out once at the next base build; sent = installed (hover: activation result)">License</th><th></th></tr>

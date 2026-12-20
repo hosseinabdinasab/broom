@@ -1006,9 +1006,7 @@ async function loadDiskless(){
     ||'<tr><td colspan="10" class="mono">no golden yet — create one below</td></tr>';
   const vp=document.getElementById('ver_pct');if(vp&&verData&&document.activeElement!==vp)vp.value=verData.min_free_pct;
   const rm=dlData&&dlData.room;
-  if(rm){for(const [id,val] of [['room_gb',rm.pc_gb],['room_pct',rm.free_pct],['room_pf',rm.pagefile_gb]]){const e=document.getElementById(id);if(e&&document.activeElement!==e)e.value=val;}
-    const rn=document.getElementById('room_note');
-    if(rn)rn.textContent=rm.free_pct?`Below ${rm.free_pct}% free, only machines holding less than ${rm.fair_gb} GB still get new room: the big writer is stopped (its writes fail until it restarts), the others go on.`:'No reserve: one machine can fill the drive for all.';}
+  if(rm){for(const [id,val] of [['room_gb',rm.pc_gb],['room_pct',rm.free_pct],['room_pf',rm.pagefile_gb]]){const e=document.getElementById(id);if(e&&document.activeElement!==e)e.value=val;}}
   const vk=document.getElementById('ver_keep');if(vk&&verData&&document.activeElement!==vk)vk.checked=!!verData.keep;
   const wn=dlData&&dlData.windows;
   if(wn)for(const [id,val] of [['win_update',wn.block_update],['win_browser',wn.block_browser_update],['win_drivers',wn.block_driver_search],['win_games',wn.games_first],['win_defender',wn.defender_skip_games],['win_firewall',wn.firewall_off],['win_uac',wn.uac_no_prompt],['win_gamemode',wn.game_mode]]){const e=document.getElementById(id);if(e&&document.activeElement!==e&&!winDirty)e.checked=!!val;}
@@ -1217,10 +1215,7 @@ function mtForm(){
     return `<label class="form-check mb-0"${why?` title="${esc(why)}"`:''}><input class="form-check-input" type="checkbox" value="${esc(i.name)}"${was.has(i.name)&&!why?' checked':''}${why?' disabled':''}> <b>${esc(i.name)} (${esc(i.letter)}:)</b> <span class="text-body-secondary">games disk${i.st?' · g'+esc(i.st.ver):''}${why?' · '+esc(why):''}</span></label>`;}).join('')
     ||'<span class="text-body-secondary small">no games disk yet (iSCSI Disks page)</span>';
   const gb=E('mt_games');if(gb.dataset.h!==gh){gb.innerHTML=gh;gb.dataset.h=gh;}
-  E('mt_note').textContent=inVm
-    ?'The VM runs the golden. Windows (C:) unticked: what is done to Windows there is thrown away when the VM stops. A games disk left unticked is not attached.'
-    :win?'The PC starts the golden itself, so what is done to Windows is kept for Save. No Broom agent runs in such a session (Remote has no screen for it). A games disk left unticked is not attached.'
-      :'The PC starts as it always does, with the ticked games disks writable: its Broom agent runs, so Remote shows its screen. What it does to Windows is gone at its next start.';
+  E('mt_note').textContent=win?(inVm?'':'No Remote screen in this session.'):'Windows changes are discarded.';
   E('mt_vm_note').innerHTML=!inVm?'':vm&&vm.problem?`<span class="text-danger">Not possible on this server yet: ${esc(vm.problem)} (Diskless page, Server packages)</span>`
     :run?'<span class="text-body-secondary">The VM is running: one at a time on the server.</span>'
     :s&&s.msg?`<span class="text-body-secondary">Last VM session: ${esc(s.golden)} · ${esc(s.state)}${s.ended?' '+esc(new Date(s.ended*1000).toLocaleString()):''} · ${esc(s.msg)}</span>`:'';
@@ -1465,8 +1460,7 @@ async function loadUsers(){if(!me.role)await loadMe();
 function renderRoles(ro){const tb=document.querySelector('#roles tbody');if(!tb)return;
   tb.innerHTML=ro.roles.map(r=>`<tr data-role-row="${esc(r.name)}"><td class="mono">${esc(r.name)}${r.builtin?' <span class="badge text-bg-secondary">built in</span>':''}</td>
     <td>${r.name==='owner'?'<span class="small text-body-secondary">everything</span>':ro.perms.map(p=>`<label class="form-check form-check-inline mb-0 small" title="${esc(p.text)}"><input class="form-check-input" type="checkbox" value="${esc(p.id)}"${r.perms.includes(p.id)?' checked':''}${r.builtin?' disabled':''}> ${esc(p.id)}</label>`).join('')}</td><td class="small">${esc(r.users)}</td>
-    <td>${r.builtin?'':`<div class="d-flex gap-1"><button class="btn btn-sm btn-outline-primary" ${act('roleSave',r.name)}>Save</button> <button class="btn btn-sm btn-outline-danger" ${act('roleDel',r.name)}>Delete</button></div>`}</td></tr>`).join('');
-  const lg=document.getElementById('role_legend');if(lg)lg.innerHTML=ro.perms.map(p=>`<b>${esc(p.id)}</b>: ${esc(p.text)}`).join(' · ');}
+    <td>${r.builtin?'':`<div class="d-flex gap-1"><button class="btn btn-sm btn-outline-primary" ${act('roleSave',r.name)}>Save</button> <button class="btn btn-sm btn-outline-danger" ${act('roleDel',r.name)}>Delete</button></div>`}</td></tr>`).join('');}
 const rolePerms=name=>[...document.querySelectorAll(`#roles tr[data-role-row="${CSS.escape(name)}"] input:checked`)].map(i=>i.value);
 const roleSave=name=>post('/api/roles',{name,perms:rolePerms(name)},'ro_msg',()=>name+' saved - counts from their next click',loadUsers);
 const roleAdd=()=>post('/api/roles',{name:v('ro_name').toLowerCase(),perms:[]},'ro_msg',()=>'added - tick what it may do, then Save',loadUsers);

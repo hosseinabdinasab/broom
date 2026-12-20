@@ -7,6 +7,8 @@ description: PCs without a disk, maintenance sessions and adding hardware.
 
 ## Diskless goldens {#goldens}
 
+![Diskless page](../images/ui/diskless.webp)
+
 Machines with no disk boot a golden from the server.
 
 1. **ISO library:** upload a Windows or Ubuntu installer.
@@ -24,6 +26,8 @@ Each diskless machine keeps a **base** (its own first-boot setup, while the gold
 
 ## Maintenance sessions {#maintenance}
 
+![Maintenance page: start a session](../images/ui/maintenance.webp)
+
 One session updates Windows and the games disks, on a PC or in the VM on this server:
 
 - **A PC:** real hardware, the fastest.
@@ -31,6 +35,10 @@ One session updates Windows and the games disks, on a PC or in the VM on this se
   under **Size of the VM**.
 
 **Save** makes the work the version every machine gets at its next start; **Discard** drops it.
+
+
+In a session of a PC with **Windows (C:)** ticked, Remote has no screen for that PC. With it unticked, what is done to
+Windows is discarded.
 
 ## Server packages {#packages}
 
