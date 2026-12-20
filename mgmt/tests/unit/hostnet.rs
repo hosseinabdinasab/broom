@@ -61,10 +61,11 @@ fn networkd_text() {
     assert!(t.contains("[Match]\nName=ens18\n"), "{t}");
     assert!(
         t.contains(
-            "[Network]\nAddress=10.0.0.5/24\nGateway=10.0.0.1\nDNS=10.0.0.1\nDNS=8.8.8.8\nDHCP=no\nKeepConfiguration=yes\n"
+            "[Network]\nAddress=10.0.0.5/24\nGateway=10.0.0.1\nDNS=10.0.0.1\nDNS=8.8.8.8\nDHCP=no\n"
         ),
         "{t}"
     );
+    assert!(!t.contains("KeepConfiguration"), "{t}");
 }
 
 #[test]
@@ -152,6 +153,18 @@ impl Sys for Fake {
             .filter(|f| f.parent() == Some(dir))
             .cloned()
             .collect()
+    }
+    fn subdirs(&self, dir: &Path) -> Vec<PathBuf> {
+        let set: std::collections::BTreeSet<PathBuf> = self
+            .files
+            .borrow()
+            .keys()
+            .filter_map(|f| {
+                let rest = f.strip_prefix(dir).ok()?;
+                (rest.components().count() > 1).then(|| dir.join(rest.components().next().unwrap()))
+            })
+            .collect();
+        set.into_iter().collect()
     }
     fn write(&self, p: &Path, text: &str, _mode: u32) -> Result<(), String> {
         self.files.borrow_mut().insert(p.into(), text.into());
@@ -251,4 +264,201 @@ fn reads_distro() {
     assert_eq!(d.version, "24.04");
     assert_eq!(d.like, "debian");
     assert_eq!(distro(&Fake::default()), Distro::default());
+}
+
+// ---------- Task 3: apply, confirm, rollback ----------
+
+const HOME: &str = "/var/lib/broom";
+const EXE: &str = "/opt/broom/bootrom-mgmt";
+
+fn home() -> &'static Path {
+    Path::new(HOME)
+}
+
+fn netplan_host() -> Fake {
+    let mut f = Fake::default()
+        .iface("ens18")
+        .file(
+            "/etc/netplan/50-cloud-init.yaml",
+            "network:\n  ethernets:\n    ens18:\n      dhcp4: true\n",
+        )
+        .file("/etc/cloud/cloud.cfg.d/05_logging.cfg", "x\n");
+    f.progs = vec!["netplan"];
+    f
+}
+
+fn nm_host() -> Fake {
+    let mut f = nm("connected")
+        .cmd("nmcli -g GENERAL.CONNECTION device show ens18", Ok("Wired connection 1\n"))
+        .cmd(
+            "nmcli -t -f NAME,FILENAME connection show",
+            Ok("Wired connection 1:/etc/NetworkManager/system-connections/w.nmconnection\n"),
+        )
+        .cmd(
+            "nmcli --escape no -g ipv4.method,ipv4.addresses,ipv4.gateway,ipv4.dns,ipv4.ignore-auto-dns connection show Wired connection 1",
+            Ok("auto\n\n\n\nno\n"),
+        )
+        .file("/etc/NetworkManager/system-connections/w.nmconnection", "[ipv4]\nmethod=auto\n");
+    f.progs = vec!["nmcli"];
+    f
+}
+
+fn networkd_host() -> Fake {
+    Fake::default()
+        .iface("ens18")
+        .file("/etc/systemd/network/20-wired.network", "[Match]\nName=ens18\n")
+        .cmd("systemctl is-active systemd-networkd", Ok("active\n"))
+}
+
+fn ifupdown_host() -> Fake {
+    let mut f = Fake::default()
+        .iface("ens18")
+        .file("/etc/network/interfaces", "auto ens18\niface ens18 inet dhcp\n")
+        .cmd("systemctl is-active systemd-networkd", Err("inactive"));
+    f.progs = vec!["ifup"];
+    f
+}
+
+/// The host's files, without what Broom keeps in its own folder.
+fn etc(f: &Fake) -> BTreeMap<PathBuf, String> {
+    f.snapshot()
+        .into_iter()
+        .filter(|(p, _)| !p.starts_with(home()))
+        .collect()
+}
+
+fn pos(ran: &[String], c: &str) -> usize {
+    ran.iter()
+        .position(|r| r == c)
+        .unwrap_or_else(|| panic!("not run: {c}\n{ran:#?}"))
+}
+
+#[test]
+fn netplan_apply_then_confirm() {
+    let f = netplan_host();
+    apply(&f, home(), EXE, &want(), 60, 1000, "tok").unwrap();
+    let ran = f.ran.borrow().clone();
+    let armed = pos(
+        &ran,
+        "systemd-run --unit broom-ip-rollback --collect --timer-property=AccuracySec=1s --on-active=60s \
+         /opt/broom/bootrom-mgmt set-ip --rollback-due --home /var/lib/broom",
+    );
+    assert!(armed < pos(&ran, "netplan apply"));
+    assert_eq!(f.read(Path::new("/etc/netplan/90-broom.yaml")), Some(render_netplan(&want())));
+    assert_eq!(f.read(Path::new("/etc/netplan/50-cloud-init.yaml")), None);
+    assert_eq!(
+        f.read(Path::new("/etc/cloud/cloud.cfg.d/99-broom-disable-network-config.cfg")),
+        Some("network: {config: disabled}\n".into())
+    );
+    assert_eq!(confirm(&f, home(), "tok", 1010), Ok(want()));
+    assert_eq!(pending(&f, home()), None);
+    assert!(last(&f, home()).unwrap().ok);
+    pos(&f.ran.borrow(), "systemctl stop broom-ip-rollback.timer");
+}
+
+#[test]
+fn rollback_restores_everything() {
+    for (name, f) in [
+        ("netplan", netplan_host()),
+        ("nm", nm_host()),
+        ("networkd", networkd_host()),
+        ("ifupdown", ifupdown_host()),
+    ] {
+        let before = etc(&f);
+        apply(&f, home(), EXE, &want(), 60, 1000, "tok").unwrap_or_else(|e| panic!("{name}: {e}"));
+        rollback(&f, home(), 1070, "not confirmed").unwrap();
+        assert_eq!(etc(&f), before, "{name}");
+        assert_eq!(pending(&f, home()), None, "{name}");
+        let l = last(&f, home()).unwrap();
+        assert!(!l.ok && l.text.contains("not confirmed"), "{name}: {l:?}");
+    }
+}
+
+#[test]
+fn each_backend_reloads_its_way() {
+    let f = nm_host();
+    apply(&f, home(), EXE, &want(), 60, 1000, "tok").unwrap();
+    let ran = f.ran.borrow().clone();
+    assert!(pos(&ran, &format!("nmcli {}", nmcli_args("Wired connection 1", &want()).join(" "))) < pos(&ran, "nmcli connection up Wired connection 1"));
+    f.ran.borrow_mut().clear();
+    rollback(&f, home(), 1070, "x").unwrap();
+    pos(&f.ran.borrow(), "nmcli connection modify Wired connection 1 ipv4.method auto ipv4.addresses  ipv4.gateway  ipv4.dns  ipv4.ignore-auto-dns no");
+
+    let f = networkd_host();
+    apply(&f, home(), EXE, &want(), 60, 1000, "tok").unwrap();
+    assert_eq!(f.read(Path::new("/etc/systemd/network/00-broom-ens18.network")), Some(render_networkd(&want())));
+    let ran = f.ran.borrow().clone();
+    assert!(pos(&ran, "networkctl reload") < pos(&ran, "networkctl reconfigure ens18"));
+
+    let f = ifupdown_host();
+    apply(&f, home(), EXE, &want(), 60, 1000, "tok").unwrap();
+    let ran = f.ran.borrow().clone();
+    assert!(pos(&ran, "ifdown ens18") < pos(&ran, "ifup ens18"));
+    assert!(f.read(Path::new("/etc/network/interfaces")).unwrap().contains("inet static"));
+}
+
+#[test]
+fn confirm_checks_token_and_deadline() {
+    let f = netplan_host();
+    let before = etc(&f);
+    assert!(confirm(&f, home(), "tok", 1000).unwrap_err().contains("nothing"));
+    apply(&f, home(), EXE, &want(), 60, 1000, "tok").unwrap();
+    assert!(confirm(&f, home(), "nope", 1010).unwrap_err().contains("wrong token"));
+    assert!(pending(&f, home()).is_some());
+    assert!(confirm(&f, home(), "tok", 1061).unwrap_err().contains("too late"));
+    assert_eq!(etc(&f), before);
+}
+
+/// Review Focus 5.
+#[test]
+fn second_apply_refused() {
+    let f = netplan_host();
+    apply(&f, home(), EXE, &want(), 60, 1000, "tok").unwrap();
+    let now = f.snapshot();
+    let e = apply(&f, home(), EXE, &want(), 60, 1001, "tok2").unwrap_err();
+    assert!(e.contains("already waiting"), "{e}");
+    assert_eq!(f.snapshot(), now);
+}
+
+#[test]
+fn reload_failure_rolls_back() {
+    let f = netplan_host().cmd("netplan apply", Err("bad yaml"));
+    let before = etc(&f);
+    let e = apply(&f, home(), EXE, &want(), 60, 1000, "tok").unwrap_err();
+    assert!(e.contains("bad yaml"), "{e}");
+    assert_eq!(etc(&f), before);
+    assert_eq!(pending(&f, home()), None);
+}
+
+#[test]
+fn no_timer_no_change() {
+    let armed = "systemd-run --unit broom-ip-rollback --collect --timer-property=AccuracySec=1s --on-active=60s \
+                 /opt/broom/bootrom-mgmt set-ip --rollback-due --home /var/lib/broom";
+    let f = netplan_host().cmd(armed, Err("no systemd"));
+    let before = etc(&f);
+    assert!(apply(&f, home(), EXE, &want(), 60, 1000, "tok").is_err());
+    assert_eq!(etc(&f), before);
+    assert_eq!(pending(&f, home()), None);
+}
+
+#[test]
+fn backups_pruned_to_five() {
+    let f = netplan_host();
+    for i in 0..7u64 {
+        let now = 1000 + i * 100;
+        apply(&f, home(), EXE, &want(), 60, now, "tok").unwrap();
+        confirm(&f, home(), "tok", now + 1).unwrap();
+    }
+    assert_eq!(f.subdirs(&home().join("hostnet-backup")).len(), 5);
+}
+
+/// Review Focus 2: same address, only gateway / DNS.
+#[test]
+fn confirm_same_ip() {
+    let f = netplan_host();
+    apply(&f, home(), EXE, &want(), 60, 1000, "tok").unwrap();
+    confirm(&f, home(), "tok", 1001).unwrap();
+    let w = Want { dns: vec![ip("1.1.1.1")], ..want() };
+    apply(&f, home(), EXE, &w, 60, 2000, "tok").unwrap();
+    assert_eq!(confirm(&f, home(), "tok", 2001), Ok(w));
 }

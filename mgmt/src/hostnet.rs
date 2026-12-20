@@ -102,7 +102,7 @@ pub(crate) fn render_netplan(w: &Want) -> String {
 pub(crate) fn render_networkd(w: &Want) -> String {
     let dns: String = w.dns.iter().map(|d| format!("DNS={d}\n")).collect();
     format!(
-        "{HEADER}[Match]\nName={}\n\n[Network]\nAddress={}/{}\nGateway={}\n{dns}DHCP=no\nKeepConfiguration=yes\n",
+        "{HEADER}[Match]\nName={}\n\n[Network]\nAddress={}/{}\nGateway={}\n{dns}DHCP=no\n",
         w.iface, w.ip, w.prefix, w.gateway
     )
 }
@@ -178,6 +178,8 @@ pub(crate) trait Sys {
     fn read(&self, p: &Path) -> Option<String>;
     /// The files directly in `dir`.
     fn list(&self, dir: &Path) -> Vec<PathBuf>;
+    /// The folders directly in `dir`.
+    fn subdirs(&self, dir: &Path) -> Vec<PathBuf>;
     fn write(&self, p: &Path, text: &str, mode: u32) -> Result<(), String>;
     fn rename(&self, from: &Path, to: &Path) -> Result<(), String>;
     fn copy(&self, from: &Path, to: &Path) -> Result<(), String>;
@@ -222,6 +224,11 @@ impl Sys for RealSys {
             .map(|e| e.path())
             .collect();
         v.sort();
+        v
+    }
+    fn subdirs(&self, dir: &Path) -> Vec<PathBuf> {
+        let mut v = self.list(dir);
+        v.retain(|p| p.is_dir());
         v
     }
     fn write(&self, p: &Path, text: &str, mode: u32) -> Result<(), String> {
@@ -456,6 +463,405 @@ pub(crate) fn netplan_conflicts(sys: &dyn Sys, iface: &str) -> Result<Vec<PathBu
         out.push(f);
     }
     Ok(out)
+}
+
+// ---------- apply, confirm, roll back ----------
+
+/// The transient systemd units that roll an unconfirmed change back.
+const UNIT: &str = "broom-ip-rollback";
+const BACKUPS_KEPT: usize = 5;
+const NETPLAN_FILE: &str = "/etc/netplan/90-broom.yaml";
+const CLOUD_DIR: &str = "/etc/cloud/cloud.cfg.d";
+const CLOUD_FILE: &str = "99-broom-disable-network-config.cfg";
+/// What NetworkManager's connection had, to give it back.
+const NM_KEYS: [&str; 5] = [
+    "ipv4.method",
+    "ipv4.addresses",
+    "ipv4.gateway",
+    "ipv4.dns",
+    "ipv4.ignore-auto-dns",
+];
+
+/// A change applied and not yet confirmed (<home>/hostnet-pending.json).
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub(crate) struct Pending {
+    pub backend: Backend,
+    pub want: Want,
+    pub backup: PathBuf,
+    /// Unix time it is rolled back at.
+    pub deadline: u64,
+    /// blake3 of the confirm token.
+    pub token_hash: String,
+    /// Files Broom created: deleted on rollback.
+    pub written: Vec<PathBuf>,
+    /// (file, its copy in the backup): edited or removed, copied back on rollback.
+    pub restored: Vec<(PathBuf, PathBuf)>,
+    pub nm_conn: Option<String>,
+    /// NM_KEYS' values before the change.
+    #[serde(default)]
+    pub nm_old: Vec<String>,
+}
+
+/// How the last change ended (<home>/hostnet-last.json).
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub(crate) struct Last {
+    pub at: u64,
+    pub ok: bool,
+    pub text: String,
+    #[serde(default)]
+    pub seen: bool,
+}
+
+fn pending_file(home: &Path) -> PathBuf {
+    home.join("hostnet-pending.json")
+}
+
+fn last_file(home: &Path) -> PathBuf {
+    home.join("hostnet-last.json")
+}
+
+pub(crate) fn pending(sys: &dyn Sys, home: &Path) -> Option<Pending> {
+    serde_json::from_str(&sys.read(&pending_file(home))?).ok()
+}
+
+pub(crate) fn last(sys: &dyn Sys, home: &Path) -> Option<Last> {
+    serde_json::from_str(&sys.read(&last_file(home))?).ok()
+}
+
+fn set_last(sys: &dyn Sys, home: &Path, l: &Last) {
+    let text = serde_json::to_string(l).unwrap_or_default();
+    if let Err(e) = sys.write(&last_file(home), &text, 0o600) {
+        tracing::warn!("server address: {e}");
+    }
+}
+
+fn token_hash(token: &str) -> String {
+    blake3::hash(token.as_bytes()).to_hex().to_string()
+}
+
+/// One file the change touches.
+enum Edit {
+    Put { path: PathBuf, text: String, mode: u32 },
+    Drop(PathBuf),
+}
+
+struct Plan {
+    edits: Vec<Edit>,
+    nm_conn: Option<String>,
+    nm_old: Vec<String>,
+    /// NetworkManager's keyfile: only copied to the backup, for the admin.
+    keep: Option<PathBuf>,
+}
+
+/// What `backend` has to change for `w` — nothing is touched yet.
+fn plan(sys: &dyn Sys, backend: Backend, w: &Want) -> Result<Plan, String> {
+    let mut p = Plan {
+        edits: Vec::new(),
+        nm_conn: None,
+        nm_old: Vec::new(),
+        keep: None,
+    };
+    match backend {
+        Backend::Netplan => {
+            p.edits.extend(netplan_conflicts(sys, &w.iface)?.into_iter().map(Edit::Drop));
+            p.edits.push(Edit::Put {
+                path: NETPLAN_FILE.into(),
+                text: render_netplan(w),
+                mode: 0o600,
+            });
+            // Else cloud-init writes its own netplan file again at the next boot.
+            if sys.exists(Path::new(CLOUD_DIR)) {
+                p.edits.push(Edit::Put {
+                    path: Path::new(CLOUD_DIR).join(CLOUD_FILE),
+                    text: "network: {config: disabled}\n".into(),
+                    mode: 0o644,
+                });
+            }
+        }
+        Backend::Networkd => p.edits.push(Edit::Put {
+            path: format!("/etc/systemd/network/00-broom-{}.network", w.iface).into(),
+            text: render_networkd(w),
+            mode: 0o644,
+        }),
+        Backend::Ifupdown => {
+            let path = ifupdown_file(sys, &w.iface)
+                .ok_or_else(|| format!("no `iface {} inet` stanza to replace", w.iface))?;
+            let text = sys
+                .read(&path)
+                .and_then(|t| replace_ifupdown_stanza(&t, w))
+                .ok_or_else(|| format!("could not rewrite {}", path.display()))?;
+            p.edits.push(Edit::Put {
+                path,
+                text,
+                mode: 0o644,
+            });
+        }
+        Backend::NetworkManager => {
+            let conn = sys
+                .run("nmcli", &["-g", "GENERAL.CONNECTION", "device", "show", &w.iface])?
+                .trim()
+                .to_string();
+            if conn.is_empty() {
+                return Err(format!(
+                    "NetworkManager has no active connection on {}",
+                    w.iface
+                ));
+            }
+            let keys = NM_KEYS.join(",");
+            let old = sys.run(
+                "nmcli",
+                &["--escape", "no", "-g", &keys, "connection", "show", &conn],
+            )?;
+            p.nm_old = old.lines().map(str::to_string).collect();
+            p.nm_old.resize(NM_KEYS.len(), String::new());
+            p.keep = sys
+                .run("nmcli", &["-t", "-f", "NAME,FILENAME", "connection", "show"])?
+                .lines()
+                .filter_map(|l| l.rsplit_once(':'))
+                .find(|(n, _)| n.replace("\\:", ":") == conn)
+                .map(|(_, f)| f.into());
+            p.nm_conn = Some(conn);
+        }
+    }
+    Ok(p)
+}
+
+fn run(sys: &dyn Sys, prog: &str, args: &[&str]) -> Result<(), String> {
+    sys.run(prog, args).map(|_| ())
+}
+
+/// Make the network take the files (NetworkManager: the connection).
+fn reload(sys: &dyn Sys, p: &Pending) -> Result<(), String> {
+    let iface = p.want.iface.as_str();
+    match p.backend {
+        Backend::Netplan => run(sys, "netplan", &["apply"]),
+        Backend::NetworkManager => run(
+            sys,
+            "nmcli",
+            &["connection", "up", p.nm_conn.as_deref().unwrap_or_default()],
+        ),
+        Backend::Networkd => {
+            run(sys, "networkctl", &["reload"])?;
+            run(sys, "networkctl", &["reconfigure", iface])
+        }
+        // `take_down` ran first, so it is down.
+        Backend::Ifupdown => run(sys, "ifup", &[iface]),
+    }
+}
+
+/// ifupdown takes an interface down by the file as it is, so this runs before the file changes.
+fn take_down(sys: &dyn Sys, p: &Pending) {
+    if p.backend == Backend::Ifupdown
+        && let Err(e) = sys.run("ifdown", &[&p.want.iface])
+    {
+        tracing::warn!("server address: {e}");
+    }
+}
+
+fn disarm(sys: &dyn Sys) {
+    // Not armed (already fired, or never was) is fine.
+    let _ = sys.run("systemctl", &["stop", &format!("{UNIT}.timer")]);
+}
+
+fn arm(sys: &dyn Sys, home: &Path, exe: &str, timeout: u64) -> Result<(), String> {
+    disarm(sys);
+    let _ = sys.run("systemctl", &["reset-failed", &format!("{UNIT}.service")]);
+    let after = format!("--on-active={timeout}s");
+    let home = home.display().to_string();
+    run(
+        sys,
+        "systemd-run",
+        &[
+            "--unit",
+            UNIT,
+            "--collect",
+            "--timer-property=AccuracySec=1s",
+            &after,
+            exe,
+            "set-ip",
+            "--rollback-due",
+            "--home",
+            &home,
+        ],
+    )
+    .map_err(|e| format!("the automatic rollback could not be armed, nothing changed: {e}"))
+}
+
+fn prune(sys: &dyn Sys, home: &Path) {
+    let mut dirs = sys.subdirs(&home.join("hostnet-backup"));
+    dirs.sort_by_key(|d| {
+        d.file_name()
+            .and_then(|n| n.to_str())
+            .and_then(|n| n.parse::<u64>().ok())
+    });
+    let over = dirs.len().saturating_sub(BACKUPS_KEPT);
+    for d in &dirs[..over] {
+        sys.remove(d);
+    }
+}
+
+/// Back up, arm the rollback, write, reload. The change stays only if `confirm` gets `token` within `timeout` s.
+pub(crate) fn apply(
+    sys: &dyn Sys,
+    home: &Path,
+    exe: &str,
+    w: &Want,
+    timeout: u64,
+    now: u64,
+    token: &str,
+) -> Result<Pending, String> {
+    if sys.exists(&pending_file(home)) {
+        return Err("a change is already waiting for confirmation".into());
+    }
+    iface_kind_ok(sys, &w.iface)?;
+    let backend = detect(sys, &w.iface)?;
+    let plan = plan(sys, backend, w)?;
+    let backup = home.join("hostnet-backup").join(now.to_string());
+    let mut p = Pending {
+        backend,
+        want: w.clone(),
+        backup: backup.clone(),
+        deadline: now + timeout,
+        token_hash: token_hash(token),
+        written: Vec::new(),
+        restored: Vec::new(),
+        nm_conn: plan.nm_conn,
+        nm_old: plan.nm_old,
+    };
+    let copy_of = |i: usize, f: &Path| {
+        let name = f.file_name().unwrap_or_default().to_string_lossy();
+        backup.join(format!("{i}-{name}"))
+    };
+    for (i, e) in plan.edits.iter().enumerate() {
+        let path = match e {
+            Edit::Put { path, .. } | Edit::Drop(path) => path,
+        };
+        if sys.exists(path) {
+            let to = copy_of(i, path);
+            sys.copy(path, &to)?;
+            p.restored.push((path.clone(), to));
+        } else {
+            p.written.push(path.clone());
+        }
+    }
+    if let Some(f) = plan.keep.filter(|f| sys.exists(f)) {
+        sys.copy(&f, &copy_of(plan.edits.len(), &f))?;
+    }
+    let text = serde_json::to_string_pretty(&p).map_err(|e| e.to_string())?;
+    sys.write(&backup.join("manifest.json"), &text, 0o600)?;
+    // Before anything changes: from here a rollback knows everything it needs.
+    sys.write(&pending_file(home), &text, 0o600)?;
+    if let Err(e) = arm(sys, home, exe, timeout) {
+        sys.remove(&pending_file(home));
+        return Err(e);
+    }
+    let changed = (|| {
+        take_down(sys, &p);
+        for e in &plan.edits {
+            match e {
+                Edit::Put { path, text, mode } => sys.write(path, text, *mode)?,
+                Edit::Drop(path) => sys.remove(path),
+            }
+        }
+        if let Some(conn) = &p.nm_conn {
+            let args = nmcli_args(conn, w);
+            let args: Vec<&str> = args.iter().map(String::as_str).collect();
+            run(sys, "nmcli", &args)?;
+        }
+        reload(sys, &p)
+    })();
+    if let Err(e) = changed {
+        let why = format!("the change failed: {e}");
+        if let Err(r) = rollback(sys, home, now, &why) {
+            return Err(format!("{e} — and the rollback: {r}"));
+        }
+        return Err(e);
+    }
+    prune(sys, home);
+    Ok(p)
+}
+
+/// Keep the change: `token` came back from the new address in time.
+pub(crate) fn confirm(sys: &dyn Sys, home: &Path, token: &str, now: u64) -> Result<Want, String> {
+    let p = pending(sys, home).ok_or("nothing to confirm")?;
+    if token_hash(token) != p.token_hash {
+        return Err("wrong token".into());
+    }
+    if now > p.deadline {
+        rollback(sys, home, now, "confirmed after the window had ended")?;
+        return Err("too late — rolled back".into());
+    }
+    disarm(sys);
+    sys.remove(&pending_file(home));
+    set_last(
+        sys,
+        home,
+        &Last {
+            at: now,
+            ok: true,
+            text: format!("{}/{} on {}", p.want.ip, p.want.prefix, p.want.iface),
+            seen: true,
+        },
+    );
+    Ok(p.want)
+}
+
+/// Put the previous configuration back. Nothing pending = nothing to do.
+pub(crate) fn rollback(sys: &dyn Sys, home: &Path, now: u64, why: &str) -> Result<(), String> {
+    let Some(p) = pending(sys, home) else {
+        return Ok(());
+    };
+    take_down(sys, &p);
+    let mut errors = Vec::new();
+    for f in &p.written {
+        sys.remove(f);
+    }
+    for (path, copy) in &p.restored {
+        if sys.exists(copy)
+            && let Err(e) = sys.copy(copy, path)
+        {
+            errors.push(e);
+        }
+    }
+    if let Some(conn) = &p.nm_conn {
+        let mut args = vec!["connection", "modify", conn.as_str()];
+        for (k, v) in NM_KEYS.iter().zip(&p.nm_old) {
+            args.extend([*k, v.as_str()]);
+        }
+        if let Err(e) = run(sys, "nmcli", &args) {
+            errors.push(e);
+        }
+    }
+    if let Err(e) = reload(sys, &p) {
+        errors.push(e);
+    }
+    sys.remove(&pending_file(home));
+    let mut text = format!(
+        "static IP change to {} rolled back: {why}",
+        p.want.ip
+    );
+    if !errors.is_empty() {
+        text.push_str(&format!(
+            " — with errors (backup in {}): {}",
+            p.backup.display(),
+            errors.join("; ")
+        ));
+    }
+    set_last(
+        sys,
+        home,
+        &Last {
+            at: now,
+            ok: false,
+            text,
+            seen: false,
+        },
+    );
+    disarm(sys);
+    match errors.is_empty() {
+        true => Ok(()),
+        false => Err(errors.join("; ")),
+    }
 }
 
 #[cfg(test)]
