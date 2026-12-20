@@ -71,6 +71,10 @@
     <h2 class="h6 text-uppercase text-body-secondary mb-3" data-i18n="server_packages">Server packages</h2>
     <div id="pk_os" class="small text-body-secondary mb-2"></div>
     <div id="pk_state" class="small"></div>
+    <div id="pk_prog" class="mt-2" role="status" hidden>
+      <div class="progress" style="height:8px"><div class="progress-bar progress-bar-striped progress-bar-animated" style="width:100%"></div></div>
+      <div class="small mt-1"><span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span><span id="pk_now"></span></div>
+    </div>
     <pre id="pk_log" class="small mono mt-2 mb-0 border rounded p-2" style="max-height:14rem;overflow:auto" hidden></pre>
   </div>
   <div class="row g-3 mb-3">

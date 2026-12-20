@@ -57,32 +57,42 @@ async function loadDiskless(){
   const m=document.getElementById('dl_msg');if(m)say(m,d.error?' ✗ '+_t('not_served_2','not served:')+' '+d.error:'');
   loadPackages().catch(()=>{});loadOnboard().catch(()=>{});}
 // "Server packages" (pkgmgr.rs): what the VM features need from the operating system, and the owner's Install.
-let pkTimer=null,pkCmd={},pkWas=false;
+let pkTimer=null,pkCmd={},pkWas=false,pkSince=0,pkStarting=false;
+// A bar, the time gone and the newest line of output, from the click on: apt can be silent for a long while.
+function pkProgress(run,line){const p=document.getElementById('pk_prog');if(!p)return;p.hidden=!run;
+  if(!run){pkSince=0;return;}
+  pkSince=pkSince||Date.now();const s=Math.round((Date.now()-pkSince)/1000);
+  document.getElementById('pk_now').textContent=_t('installing_elapsed','Installing… {0}',[Math.floor(s/60)+':'+String(s%60).padStart(2,'0')])+(line?' — '+line:'');}
 async function loadPackages(){
   const r=await j('/api/packages').catch(()=>null);const st=document.getElementById('pk_state');if(!r||!st)return;
-  const run=!!r.job&&r.job.state==='running';
+  const run=pkStarting||!!r.job&&r.job.state==='running';
   document.getElementById('pk_os').textContent=(r.os?r.os+'. ':'')+_t('package_manager','Package manager:')+' '+(r.manager||r.other&&r.other+' ('+_t('not_driven_by_broom','not driven by Broom)')||_t('none_found','none found'))+'.';
   // One block per need: what is missing, the command, and the owner's Install for it.
   const row=(key,title,f)=>{const miss=f.missing||[];pkCmd[key]=f.command||'';
-    if(!miss.length)return `<div class="mb-2"><b>${esc(title)}:</b> <span class="text-success">✓ installed.</span></div>`;
-    return `<div class="mb-2"><b>${esc(title)}:</b> missing ${esc(miss.map(m=>m.what+(m.package?' ('+m.package+')':'')).join(', '))}`
+    if(!miss.length)return `<div class="mb-2"><b>${esc(title)}:</b> <span class="text-success">✓ ${esc(_t('pk_installed','installed.'))}</span></div>`;
+    return `<div class="mb-2"><b>${esc(title)}:</b> ${esc(_t('pk_missing','missing'))} ${esc(miss.map(m=>m.what+(m.package?' ('+m.package+')':'')).join(', '))}`
       +(r.supported?`<div class="mono mt-1">${esc(f.command)}</div><button class="btn btn-sm btn-primary mt-1" data-owner ${act('pkInstall',key)}${run?' disabled':''}>${esc(_t('install','Install'))}</button>`
         :`<div class="text-danger mt-1">${esc(f.hint||'')}</div>`)+'</div>';};
-  let h=row('vm','QEMU and OVMF (the maintenance VM, Add hardware)',r.vm)+row('xfs','xfsprogs (XFS server disks, optional)',r.xfs);
+  let h=row('vm',_t('pk_vm_title','QEMU and OVMF (the maintenance VM, Add hardware)'),r.vm)+row('xfs',_t('pk_xfs_title','xfsprogs (XFS server disks, optional)'),r.xfs);
   if(!r.kvm)h+='<div class="text-danger">'+esc(_t('dev_kvm_is_missing_a_vm_needs_kvm_turn_o','/dev/kvm is missing: a VM needs KVM (turn on virtualisation in the firmware, or nested virtualisation when this server is itself a VM)'))+'.</div>';
   st.innerHTML=h;
   const lg=document.getElementById('pk_log'),jb=r.job;
   lg.hidden=!jb;
   if(jb){lg.textContent=(jb.log||[]).join('\n')+(jb.state==='failed'?'\n✗ '+jb.msg:jb.state==='done'?'\n✓ '+jb.msg:'');lg.scrollTop=lg.scrollHeight;}
+  pkProgress(run,run&&jb?(jb.log||[]).slice(-1)[0]:'');
   clearTimeout(pkTimer);
-  if(run&&pageFromPath()==='diskless')pkTimer=setTimeout(()=>loadPackages().catch(()=>{}),2000);
+  if(run&&pageFromPath()==='diskless')pkTimer=setTimeout(()=>loadPackages().catch(()=>{}),1000);
   // Add hardware says what was missing: refreshed once an install has ended.
   if(pkWas&&!run)loadOnboard().catch(()=>{});
   pkWas=run;
 }
 async function pkInstall(feature){
   if(!await sure(_t('run_on_this_server_as_root','Run on this server, as root:')+'\n\n'+(pkCmd[feature]||'')+'\n\n'+_t('it_can_take_several_minutes','It can take several minutes.')))return;
+  // Shown at once: the server looks at what is missing before it answers.
+  pkStarting=true;pkProgress(true,'');
+  for(const b of document.querySelectorAll('#pk_state button'))b.disabled=true;
   try{await j('/api/packages/install',mk({feature}));}catch(e){toast(e.message,true);}
+  pkStarting=false;
   loadPackages().catch(()=>{});
 }
 // "Add hardware": a new PC's network card installed into a Windows golden (onboard.rs).
