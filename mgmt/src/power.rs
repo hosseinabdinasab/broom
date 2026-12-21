@@ -63,7 +63,7 @@ pub(crate) fn pending(mac: &str) -> Option<Pending> {
     }
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::ToSchema)]
 struct PowerBody {
     /// on / restart / shutdown / cancel
     action: String,
@@ -111,6 +111,7 @@ pub(crate) fn agent_command(what: &str, delay: u32, msg: &str) -> String {
 
 /// POST /api/power {action, ids | group, delay?, msg?} → {results: [{id, name, ok, msg}], done: n}. Turning on needs
 /// the Wake permission (as /api/wake); restart / shut down / cancel need Power.
+#[utoipa::path(post, path = "/api/power", tag = "Machines", request_body = PowerBody, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn power(
     State(st): State<SharedState>,
     axum::Extension(w): axum::Extension<crate::auth::Who>,
@@ -207,6 +208,15 @@ async fn power(
     Ok(Json(
         serde_json::json!({"ok": true, "done": done, "results": results}),
     ))
+}
+
+/// This module's routes for the OpenAPI document (openapi.rs).
+#[derive(utoipa::OpenApi)]
+#[openapi(paths(power))]
+struct Api;
+
+pub(crate) fn openapi() -> utoipa::openapi::OpenApi {
+    <Api as utoipa::OpenApi>::openapi()
 }
 
 #[cfg(test)]

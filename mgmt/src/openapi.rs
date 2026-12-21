@@ -52,6 +52,7 @@ fn modules() -> Vec<utoipa::openapi::OpenApi> {
     vec![
         crate::disks::openapi(),
         crate::sysmon::openapi(),
+        crate::power::openapi(),
     ]
 }
 
