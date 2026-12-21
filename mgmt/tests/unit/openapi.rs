@@ -37,3 +37,56 @@ fn describe_names_the_permissions() {
         "perm: wake, power (or owner)"
     );
 }
+
+/// Two types of the same name in two modules would be ONE schema in the document (the later silently replaces the
+/// earlier one): every `ToSchema` type must have a name of its own — `#[schema(as = ModuleName)]` where a module's
+/// `SetBody` is not alone.
+#[test]
+fn schema_names_are_unique() {
+    use std::collections::BTreeMap;
+    let mut seen: BTreeMap<String, String> = BTreeMap::new();
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let mut files = vec![dir.clone()];
+    while let Some(p) = files.pop() {
+        for e in std::fs::read_dir(&p).unwrap().flatten() {
+            let path = e.path();
+            if path.is_dir() {
+                files.push(path);
+                continue;
+            }
+            if path.extension().is_none_or(|x| x != "rs") {
+                continue;
+            }
+            let text = std::fs::read_to_string(&path).unwrap();
+            let lines: Vec<&str> = text.lines().collect();
+            for (i, l) in lines.iter().enumerate() {
+                if !(l.trim_start().starts_with("#[derive(") && l.contains("ToSchema")) {
+                    continue;
+                }
+                let mut name = None;
+                let mut renamed = None;
+                for l2 in lines.iter().skip(i + 1).take(6) {
+                    let t = l2.trim();
+                    if let Some(r) = t.strip_prefix("#[schema(as = ") {
+                        renamed = r.split([')', ',']).next().map(|s| s.trim().to_string());
+                    }
+                    if let Some(pos) = t.find("struct ").or_else(|| t.find("enum ")) {
+                        let after = &t[pos..];
+                        let after = after.split_once(' ').unwrap().1;
+                        let id: String = after
+                            .chars()
+                            .take_while(|c| c.is_alphanumeric() || *c == '_')
+                            .collect();
+                        name = Some(id);
+                        break;
+                    }
+                }
+                let name = renamed.or(name).expect("a ToSchema derive without a type");
+                let at = format!("{}:{}", path.strip_prefix(&dir).unwrap().display(), i + 1);
+                if let Some(first) = seen.insert(name.clone(), at.clone()) {
+                    panic!("schema name {name} is used twice: {first} and {at} — rename one with #[schema(as = ..)]");
+                }
+            }
+        }
+    }
+}
