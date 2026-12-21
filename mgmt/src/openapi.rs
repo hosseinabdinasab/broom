@@ -11,7 +11,7 @@ use utoipa::openapi::security::{ApiKey, ApiKeyValue, SecurityRequirement, Securi
 use crate::SharedState;
 
 #[derive(OpenApi)]
-#[openapi(info(
+#[openapi(paths(spec), info(
     title = "Broom API",
     description = "The HTTP API of the Broom server (the same one its web pages use). Routes marked \
         `x-broom-access: public` are for client machines (the stage, iPXE, the agents) and need no sign-in; the others \
@@ -25,6 +25,7 @@ pub fn routes() -> Router<SharedState> {
 }
 
 /// GET /api/openapi.json — this API as an OpenAPI 3 document.
+#[utoipa::path(get, path = "/api/openapi.json", tag = "Server", responses((status = 200, description = "This document", body = serde_json::Value)))]
 async fn spec() -> Json<utoipa::openapi::OpenApi> {
     Json(document())
 }
