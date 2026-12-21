@@ -13,7 +13,7 @@ pub fn routes() -> Router<SharedState> {
         .route("/api/machines/base", post(set_base)) // base mode (Machines page)
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::ToSchema)]
 struct BaseBody {
     id: i64,
     /// The Windows image whose base this machine boots itself; None = off.
@@ -23,6 +23,7 @@ struct BaseBody {
 /// POST /api/machines/base {id, image|null} — base mode: when the machine boots `image`, the stage boots that image's
 /// base itself, so every change is kept over as many restarts as needed (Windows Update, an app's own restarts); off
 /// again → its next boot saves the base and resets to it from then on. Read by /boot/start: no republish.
+#[utoipa::path(post, path = "/api/machines/base", tag = "Machines", request_body = BaseBody, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn set_base(
     State(st): State<SharedState>,
     axum::Extension(w): axum::Extension<crate::auth::Who>,
@@ -274,13 +275,14 @@ pub(crate) fn join_new(st: &SharedState, mac: &str, peer: &str, grp: &str) -> Op
     }
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::ToSchema)]
 struct NewMachine {
     mac: String,
     ip: Option<String>,
     hostname: Option<String>,
 }
 
+#[utoipa::path(post, path = "/api/machines", tag = "Machines", request_body = NewMachine, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn add(
     State(st): State<SharedState>,
     Json(b): Json<NewMachine>,
@@ -307,6 +309,15 @@ async fn add(
         m.hostname.as_deref().unwrap_or("-")
     );
     Ok(Json(serde_json::json!({"ok": true, "id": id})))
+}
+
+/// This module's routes for the OpenAPI document (openapi.rs).
+#[derive(utoipa::OpenApi)]
+#[openapi(paths(add, set_base))]
+struct Api;
+
+pub(crate) fn openapi() -> utoipa::openapi::OpenApi {
+    <Api as utoipa::OpenApi>::openapi()
 }
 
 #[cfg(test)]
