@@ -84,7 +84,9 @@ fn schema_names_are_unique() {
                 let name = renamed.or(name).expect("a ToSchema derive without a type");
                 let at = format!("{}:{}", path.strip_prefix(&dir).unwrap().display(), i + 1);
                 if let Some(first) = seen.insert(name.clone(), at.clone()) {
-                    panic!("schema name {name} is used twice: {first} and {at} — rename one with #[schema(as = ..)]");
+                    panic!(
+                        "schema name {name} is used twice: {first} and {at} — rename one with #[schema(as = ..)]"
+                    );
                 }
             }
         }
@@ -127,10 +129,10 @@ fn routed_paths() -> std::collections::BTreeSet<String> {
         while let Some(i) = rest.find(".route(") {
             rest = &rest[i + ".route(".len()..];
             let t = rest.trim_start();
-            if let Some(q) = t.strip_prefix('"') {
-                if let Some(end) = q.find('"') {
-                    out.insert(q[..end].to_string());
-                }
+            if let Some(q) = t.strip_prefix('"')
+                && let Some(end) = q.find('"')
+            {
+                out.insert(q[..end].to_string());
             }
         }
     }
@@ -141,7 +143,8 @@ fn routed_paths() -> std::collections::BTreeSet<String> {
 /// here: the document is the API's list, so it has to stay complete.
 #[test]
 fn every_route_is_in_the_document_and_back() {
-    let described: std::collections::BTreeSet<String> = document().paths.paths.keys().cloned().collect();
+    let described: std::collections::BTreeSet<String> =
+        document().paths.paths.keys().cloned().collect();
     let routed = routed_paths();
     let missing: Vec<&String> = routed
         .iter()
@@ -152,5 +155,8 @@ fn every_route_is_in_the_document_and_back() {
         "routes with no #[utoipa::path] (add them to the module's openapi()): {missing:?}"
     );
     let stale: Vec<&String> = described.iter().filter(|p| !routed.contains(*p)).collect();
-    assert!(stale.is_empty(), "described, but no route has this path: {stale:?}");
+    assert!(
+        stale.is_empty(),
+        "described, but no route has this path: {stale:?}"
+    );
 }

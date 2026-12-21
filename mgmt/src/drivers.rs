@@ -520,7 +520,15 @@ async fn for_machine(
 
 /// This module's routes for the OpenAPI document (openapi.rs).
 #[derive(utoipa::OpenApi)]
-#[openapi(paths(list, upload_start, upload_chunk, upload_done, set_targets, delete, for_machine))]
+#[openapi(paths(
+    list,
+    upload_start,
+    upload_chunk,
+    upload_done,
+    set_targets,
+    delete,
+    for_machine
+))]
 struct Api;
 
 pub(crate) fn openapi() -> utoipa::openapi::OpenApi {

@@ -1689,7 +1689,19 @@ async fn file(
 
 /// This module's routes for the OpenAPI document (openapi.rs).
 #[derive(utoipa::OpenApi)]
-#[openapi(paths(status, start, cancel, retry, vm_job_json, vm_drivers, vm_result, report, state_q, boot, file))]
+#[openapi(paths(
+    status,
+    start,
+    cancel,
+    retry,
+    vm_job_json,
+    vm_drivers,
+    vm_result,
+    report,
+    state_q,
+    boot,
+    file
+))]
 struct Api;
 
 pub(crate) fn openapi() -> utoipa::openapi::OpenApi {

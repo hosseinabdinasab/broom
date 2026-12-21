@@ -977,7 +977,33 @@ async fn broom_prep_win(State(st): State<SharedState>) -> impl IntoResponse {
 
 /// This module's routes for the OpenAPI document (openapi.rs).
 #[derive(utoipa::OpenApi)]
-#[openapi(paths(list, create, set_default, delete, publish_now, set_boot_script, set_cache_mode, set_use_ssd, set_groups, set_preload, cache_list, job_status, broom_prep, broom_prep_win, upload_start, upload_chunk, upload_done, snapshot, snapshots, rollback, version_delete, dedup, export, from_version, export_file))]
+#[openapi(paths(
+    list,
+    create,
+    set_default,
+    delete,
+    publish_now,
+    set_boot_script,
+    set_cache_mode,
+    set_use_ssd,
+    set_groups,
+    set_preload,
+    cache_list,
+    job_status,
+    broom_prep,
+    broom_prep_win,
+    upload_start,
+    upload_chunk,
+    upload_done,
+    snapshot,
+    snapshots,
+    rollback,
+    version_delete,
+    dedup,
+    export,
+    from_version,
+    export_file
+))]
 struct Api;
 
 pub(crate) fn openapi() -> utoipa::openapi::OpenApi {

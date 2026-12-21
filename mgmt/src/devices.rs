@@ -744,7 +744,17 @@ async fn detail(
 
 /// This module's routes for the OpenAPI document (openapi.rs).
 #[derive(utoipa::OpenApi)]
-#[openapi(paths(update, delete, boot_choice, boot_next, bulk, register_bulk, export_csv, import_csv, detail))]
+#[openapi(paths(
+    update,
+    delete,
+    boot_choice,
+    boot_next,
+    bulk,
+    register_bulk,
+    export_csv,
+    import_csv,
+    detail
+))]
 struct Api;
 
 pub(crate) fn openapi() -> utoipa::openapi::OpenApi {

@@ -604,7 +604,9 @@ fn rand_read(path: &Path, threads: usize, time: Duration) -> Result<f64, String>
 
 /// This module's routes for the OpenAPI document (openapi.rs).
 #[derive(utoipa::OpenApi)]
-#[openapi(paths(overview, history, run_server, iscsi_live, request, pending, blob, report, booted))]
+#[openapi(paths(
+    overview, history, run_server, iscsi_live, request, pending, blob, report, booted
+))]
 struct Api;
 
 pub(crate) fn openapi() -> utoipa::openapi::OpenApi {

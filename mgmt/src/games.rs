@@ -660,7 +660,9 @@ async fn for_lines(st: SharedState, ip: String) -> String {
 
 /// This module's routes for the OpenAPI document (openapi.rs).
 #[derive(utoipa::OpenApi)]
-#[openapi(paths(status, upsert, delete, set_update, set_cache, save, discard, for_client))]
+#[openapi(paths(
+    status, upsert, delete, set_update, set_cache, save, discard, for_client
+))]
 struct Api;
 
 pub(crate) fn openapi() -> utoipa::openapi::OpenApi {

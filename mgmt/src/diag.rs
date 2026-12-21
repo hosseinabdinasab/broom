@@ -984,7 +984,9 @@ async fn setup(State(st): State<SharedState>) -> impl IntoResponse {
 
 /// This module's routes for the OpenAPI document (openapi.rs).
 #[derive(utoipa::OpenApi)]
-#[openapi(paths(list, set_golden, start, batch, cancel, delete, run, log, job, event, boot, agent, setup))]
+#[openapi(paths(
+    list, set_golden, start, batch, cancel, delete, run, log, job, event, boot, agent, setup
+))]
 struct Api;
 
 pub(crate) fn openapi() -> utoipa::openapi::OpenApi {

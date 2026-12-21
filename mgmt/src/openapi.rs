@@ -11,13 +11,16 @@ use utoipa::openapi::security::{ApiKey, ApiKeyValue, SecurityRequirement, Securi
 use crate::SharedState;
 
 #[derive(OpenApi)]
-#[openapi(paths(spec), info(
-    title = "Broom API",
-    description = "The HTTP API of the Broom server (the same one its web pages use). Routes marked \
+#[openapi(
+    paths(spec),
+    info(
+        title = "Broom API",
+        description = "The HTTP API of the Broom server (the same one its web pages use). Routes marked \
         `x-broom-access: public` are for client machines (the stage, iPXE, the agents) and need no sign-in; the others \
         need the `broom_session` cookie of a signed-in account — `x-broom-access` says which: any account, an \
         owner, or an account with one of the listed permissions."
-))]
+    )
+)]
 struct Root;
 
 pub fn routes() -> Router<SharedState> {
@@ -106,7 +109,10 @@ fn access(path: &str, item: &mut PathItem) {
             op.security = Some(vec![SecurityRequirement::default()]);
             "public".to_string()
         } else {
-            op.security = Some(vec![SecurityRequirement::new("session", Vec::<String>::new())]);
+            op.security = Some(vec![SecurityRequirement::new(
+                "session",
+                Vec::<String>::new(),
+            )]);
             crate::auth::describe(&crate::auth::needs(&method, path))
         };
         op.extensions

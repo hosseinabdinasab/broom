@@ -2801,7 +2801,35 @@ async fn iso_delete(
 
 /// This module's routes for the OpenAPI document (openapi.rs).
 #[derive(utoipa::OpenApi)]
-#[openapi(paths(status, upsert, delete, set_maint, save, discard, set_volume, set_room, set_windows, rebuild, set_hook, hook_out, iso_start, iso_chunk, iso_done, iso_os, iso_delete, script, script_sh, client, base_done, agent_key, client_hook, client_hook_out, boot_cards_report, iso_file, nocloud))]
+#[openapi(paths(
+    status,
+    upsert,
+    delete,
+    set_maint,
+    save,
+    discard,
+    set_volume,
+    set_room,
+    set_windows,
+    rebuild,
+    set_hook,
+    hook_out,
+    iso_start,
+    iso_chunk,
+    iso_done,
+    iso_os,
+    iso_delete,
+    script,
+    script_sh,
+    client,
+    base_done,
+    agent_key,
+    client_hook,
+    client_hook_out,
+    boot_cards_report,
+    iso_file,
+    nocloud
+))]
 struct Api;
 
 pub(crate) fn openapi() -> utoipa::openapi::OpenApi {

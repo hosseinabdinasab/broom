@@ -606,7 +606,20 @@ async fn restart(st: &SharedState) -> Result<Json<serde_json::Value>, (StatusCod
 
 /// This module's routes for the OpenAPI document (openapi.rs).
 #[derive(utoipa::OpenApi)]
-#[openapi(paths(get_config, set_timeout, set_boot_menu, set_zram_reserve, set_alert, set_ssd, set_golden_streams, client_config, get_dhcp, set_dhcp, get_cafe_user, set_cafe_user))]
+#[openapi(paths(
+    get_config,
+    set_timeout,
+    set_boot_menu,
+    set_zram_reserve,
+    set_alert,
+    set_ssd,
+    set_golden_streams,
+    client_config,
+    get_dhcp,
+    set_dhcp,
+    get_cafe_user,
+    set_cafe_user
+))]
 struct Api;
 
 pub(crate) fn openapi() -> utoipa::openapi::OpenApi {
