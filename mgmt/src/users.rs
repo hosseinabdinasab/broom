@@ -28,6 +28,7 @@ pub fn routes() -> Router<SharedState> {
 const ROLES_MAX: usize = 32;
 
 /// GET /api/roles (owner) — {perms: [{id, text}], roles: [{name, perms, builtin, users}]}: owner and staff first.
+#[utoipa::path(get, path = "/api/roles", tag = "Accounts", responses((status = 200, body = serde_json::Value)))]
 async fn roles(State(st): State<SharedState>) -> Json<serde_json::Value> {
     let custom = crate::auth::roles(&st);
     let all = users(&st);
@@ -47,7 +48,7 @@ async fn roles(State(st): State<SharedState>) -> Json<serde_json::Value> {
     }))
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::ToSchema)]
 struct RoleBody {
     name: String,
     #[serde(default)]
@@ -61,6 +62,7 @@ pub(crate) fn role_name_ok(n: &str) -> bool {
 
 /// POST /api/roles {name, perms} (owner) — make a role or change what it allows (its accounts: from their next
 /// request). No permission at all = an account that can only look.
+#[utoipa::path(post, path = "/api/roles", tag = "Accounts", request_body = RoleBody, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn set_role(
     State(st): State<SharedState>,
     Extension(w): Extension<Who>,
@@ -92,6 +94,7 @@ async fn set_role(
 }
 
 /// POST /api/roles/delete {name} (owner) — not a built-in one, not one an account still has.
+#[utoipa::path(post, path = "/api/roles/delete", tag = "Accounts", request_body = NameBody, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn delete_role(
     State(st): State<SharedState>,
     Extension(w): Extension<Who>,
@@ -127,6 +130,7 @@ async fn delete_role(
 }
 
 /// GET /api/users — [{name, role}].
+#[utoipa::path(get, path = "/api/users", tag = "Accounts", responses((status = 200, body = serde_json::Value)))]
 async fn list(State(st): State<SharedState>) -> Json<serde_json::Value> {
     Json(serde_json::json!(
         users(&st)
@@ -136,9 +140,11 @@ async fn list(State(st): State<SharedState>) -> Json<serde_json::Value> {
     ))
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::ToSchema)]
+#[schema(as = UsersSetBody)]
 struct SetBody {
     name: String,
+    #[schema(value_type = String)]
     role: Role,
     /// The password's verifier, sealed with the caller's session key (pwproof.rs; the password never crosses the
     /// network). New account: required. Existing one: a new password (its sessions end); absent = unchanged.
@@ -152,6 +158,7 @@ fn no_owner(v: &[User]) -> bool {
 }
 
 /// POST /api/users {name, role, cred?} — add an account, or change one's role / password.
+#[utoipa::path(post, path = "/api/users", tag = "Accounts", request_body = SetBody, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn set(
     State(st): State<SharedState>,
     Extension(w): Extension<Who>,
@@ -224,12 +231,13 @@ async fn set(
     Ok(ok())
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::ToSchema)]
 struct NameBody {
     name: String,
 }
 
 /// POST /api/users/delete {name} — not your own account, not the last owner. Its sessions end.
+#[utoipa::path(post, path = "/api/users/delete", tag = "Accounts", request_body = NameBody, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn delete(
     State(st): State<SharedState>,
     Extension(w): Extension<Who>,
@@ -248,4 +256,13 @@ async fn delete(
     crate::auth::end_sessions(&st, &b.name);
     tracing::warn!("{}: account {} deleted", w.name, b.name);
     Ok(ok())
+}
+
+/// This module's routes for the OpenAPI document (openapi.rs).
+#[derive(utoipa::OpenApi)]
+#[openapi(paths(list, set, delete, roles, set_role, delete_role))]
+struct Api;
+
+pub(crate) fn openapi() -> utoipa::openapi::OpenApi {
+    <Api as utoipa::OpenApi>::openapi()
 }

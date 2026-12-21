@@ -81,7 +81,7 @@ impl<'de> Deserialize<'de> for Role {
 
 /// What a role can be allowed to do beyond looking. Everything not named here (machines, groups, images, disks,
 /// network, settings, accounts, roles…) is the owner's alone and cannot be given away.
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, utoipa::ToSchema)]
 #[serde(rename_all = "lowercase")]
 pub enum Perm {
     /// See and control machines' screens (Remote).

@@ -72,7 +72,7 @@ pub(crate) struct Verifier {
 }
 
 /// A new verifier on its way to the server: stored / server masked with a key both ends know, `tag` over all of it.
-#[derive(serde::Serialize, serde::Deserialize, Clone, Debug)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, utoipa::ToSchema)]
 pub(crate) struct Sealed {
     pub salt: String,
     pub iter: u32,
