@@ -11,6 +11,7 @@ use axum::{
     routing::{get, post},
 };
 use serde::{Deserialize, Serialize};
+use utoipa::{IntoParams, OpenApi, ToSchema};
 
 use crate::SharedState;
 use crate::api::{ApiError, bad, ise, ok};
@@ -23,7 +24,7 @@ pub fn routes() -> Router<SharedState> {
         .route("/api/disks/hide", post(set_hide))
 }
 
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, ToSchema)]
 pub struct Disk {
     /// Stable id: WWN, else serial (udev), else "<dev>-<sectors>".
     pub id: String,
@@ -117,13 +118,14 @@ fn group_hides(st: &SharedState, mac: &str) -> bool {
     grp.is_some_and(|g| hidden_groups(st).iter().any(|h| h.eq_ignore_ascii_case(&g)))
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, IntoParams)]
 struct MacQ {
     mac: String,
 }
 
 /// POST /api/disks/report?mac= (public: the Windows stage, every boot) — body: its disks, one per line. Answers
 /// `broom=<id>` (the disk chosen on the web, empty = none) and `hide=0|1`.
+#[utoipa::path(post, path = "/api/disks/report", tag = "Disks", params(MacQ), request_body(content = String, content_type = "text/plain", description = "The disks, one per line"), responses((status = 200, description = "`broom=<id>` and `hide=0|1`", body = String, content_type = "text/plain"), (status = 400, description = "Bad MAC", body = String, content_type = "text/plain")))]
 async fn report(
     State(st): State<SharedState>,
     Query(q): Query<MacQ>,
@@ -150,6 +152,7 @@ async fn report(
 }
 
 /// GET /api/disks?mac= — the machine's disks as last reported + its settings.
+#[utoipa::path(get, path = "/api/disks", tag = "Disks", params(MacQ), responses((status = 200, description = "`{disks, seen, broom, hide, group_hide}`", body = serde_json::Value)))]
 async fn list(State(st): State<SharedState>, Query(q): Query<MacQ>) -> Json<serde_json::Value> {
     let e = load(&st, &q.mac);
     Json(serde_json::json!({
@@ -158,7 +161,7 @@ async fn list(State(st): State<SharedState>, Query(q): Query<MacQ>) -> Json<serd
     }))
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, ToSchema)]
 struct BroomReq {
     mac: String,
     id: String,
@@ -166,6 +169,7 @@ struct BroomReq {
 
 /// POST /api/disks/broom {mac, id} — make disk `id` the machine's Broom disk at its next boot (WIPES it; the old one
 /// loses its Broom partitions). A registered machine and a disk it reported only.
+#[utoipa::path(post, path = "/api/disks/broom", tag = "Disks", request_body = BroomReq, responses((status = 200, body = crate::openapi::Done), (status = 400, description = "The machine is not registered, or has not reported that disk", body = String, content_type = "text/plain")))]
 async fn set_broom(
     State(st): State<SharedState>,
     Json(b): Json<BroomReq>,
@@ -192,7 +196,7 @@ async fn set_broom(
     Ok(ok())
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, ToSchema)]
 struct HideReq {
     mac: String,
     /// None = as its group.
@@ -200,6 +204,7 @@ struct HideReq {
 }
 
 /// POST /api/disks/hide {mac, hide: true|false|null}.
+#[utoipa::path(post, path = "/api/disks/hide", tag = "Disks", request_body = HideReq, responses((status = 200, body = crate::openapi::Done), (status = 400, description = "Bad MAC", body = String, content_type = "text/plain")))]
 async fn set_hide(
     State(st): State<SharedState>,
     Json(b): Json<HideReq>,
@@ -210,6 +215,15 @@ async fn set_hide(
         Ok(())
     })?;
     Ok(ok())
+}
+
+/// This module's routes for the OpenAPI document (openapi.rs).
+#[derive(OpenApi)]
+#[openapi(paths(report, list, set_broom, set_hide))]
+struct Api;
+
+pub(crate) fn openapi() -> utoipa::openapi::OpenApi {
+    Api::openapi()
 }
 
 #[cfg(test)]

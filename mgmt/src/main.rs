@@ -47,6 +47,7 @@ mod monitor;
 mod notices;
 mod ntfsread;
 mod onboard;
+mod openapi;
 mod overlay;
 mod pins;
 mod pkgmgr;
@@ -689,6 +690,7 @@ async fn main() {
         .merge(hostnet::routes()) // this server's own static IP (Network page)
         .merge(tls::routes()) // HTTPS certificate (System page)
         .merge(users::routes()) // accounts (owners)
+        .merge(openapi::routes()) // the API as an OpenAPI document
         // Serve boot assets over HTTP (kernel/initrd much faster than TFTP).
         // /tftp/... -> <home>/tftp/... (e.g. http://SERVER/tftp/broom-stage/vmlinuz); a Windows golden set to RAM
         // from its RAM copy.

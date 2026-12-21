@@ -307,6 +307,26 @@ pub(crate) fn needs(method: &axum::http::Method, path: &str) -> Need {
     }
 }
 
+/// `need` in words, for the API description (openapi.rs): "any" signed-in account, "owner", or "perm: wake, power".
+pub(crate) fn describe(need: &Need) -> String {
+    match need {
+        Need::Any => "any".into(),
+        Need::Owner => "owner".into(),
+        Need::Perm(any) => {
+            let names: Vec<String> = any
+                .iter()
+                .map(|p| {
+                    serde_json::to_value(p)
+                        .ok()
+                        .and_then(|v| v.as_str().map(String::from))
+                        .unwrap_or_default()
+                })
+                .collect();
+            format!("perm: {} (or owner)", names.join(", "))
+        }
+    }
+}
+
 /// Whether an account with `role` and `perms` gets what `need` asks.
 pub(crate) fn allowed(role: &Role, perms: &Perms, need: &Need) -> bool {
     match need {
