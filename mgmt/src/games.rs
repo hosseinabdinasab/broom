@@ -225,6 +225,7 @@ pub(crate) fn clash(a: &Disk, b: &Disk) -> bool {
 }
 
 /// GET /api/games — the disks with what the daemon reports, the machines (update picker) and their groups.
+#[utoipa::path(get, path = "/api/games", tag = "Games", responses((status = 200, body = serde_json::Value)))]
 async fn status(State(st): State<SharedState>) -> Json<serde_json::Value> {
     let info = tokio::task::spawn_blocking(crate::iscsi::games_status)
         .await
@@ -262,7 +263,7 @@ async fn status(State(st): State<SharedState>) -> Json<serde_json::Value> {
     }))
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::ToSchema)]
 struct DiskBody {
     name: String,
     size_gb: u64,
@@ -276,6 +277,7 @@ struct DiskBody {
 
 /// POST /api/games/disk {name, size_gb, letter, groups, volume} — add a disk, or change one (same name). games.img is created
 /// sparse and can only grow (the update machine extends its partitions to the new size on its next boot).
+#[utoipa::path(post, path = "/api/games/disk", tag = "Games", request_body = DiskBody, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn upsert(
     State(st): State<SharedState>,
     Json(b): Json<DiskBody>,
@@ -354,7 +356,8 @@ async fn upsert(
     Ok(ok())
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::ToSchema)]
+#[schema(as = GamesNameBody)]
 struct NameBody {
     name: String,
 }
@@ -367,6 +370,7 @@ fn find(st: &SharedState, name: &str) -> Result<Disk, ApiError> {
 }
 
 /// POST /api/games/delete {name} — the disk and every game on it. Machines using it keep it until they reboot.
+#[utoipa::path(post, path = "/api/games/delete", tag = "Games", request_body = NameBody, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn delete(
     State(st): State<SharedState>,
     Json(b): Json<NameBody>,
@@ -392,7 +396,8 @@ async fn delete(
     Ok(ok())
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::ToSchema)]
+#[schema(as = GamesUpdateBody)]
 struct UpdateBody {
     name: String,
     /// The disk's update machine; None = end update mode.
@@ -400,6 +405,7 @@ struct UpdateBody {
 }
 
 /// POST /api/games/update {name, id} — the machine whose next boot gets that disk writable.
+#[utoipa::path(post, path = "/api/games/update", tag = "Games", request_body = UpdateBody, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn set_update(
     State(st): State<SharedState>,
     Json(b): Json<UpdateBody>,
@@ -427,7 +433,7 @@ async fn set_update(
     Ok(ok())
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::ToSchema)]
 struct CacheBody {
     name: String,
     ram: bool,
@@ -435,6 +441,7 @@ struct CacheBody {
 
 /// POST /api/games/cache {name, ram} — serve the disk from a copy in RAM (loaded in the background, read from the
 /// file meanwhile; not enough RAM → stays on the file) or from games.img.
+#[utoipa::path(post, path = "/api/games/cache", tag = "Games", request_body = CacheBody, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn set_cache(
     State(st): State<SharedState>,
     Json(b): Json<CacheBody>,
@@ -512,6 +519,7 @@ fn with_update_off<T>(
 }
 
 /// POST /api/games/save {name} — the update becomes the disk's new version (the update machine must be off).
+#[utoipa::path(post, path = "/api/games/save", tag = "Games", request_body = NameBody, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn save(
     State(st): State<SharedState>,
     Json(b): Json<NameBody>,
@@ -550,6 +558,7 @@ fn vm_off(name: &str) -> Result<(), ApiError> {
 }
 
 /// POST /api/games/discard {name} — throw the disk's update away.
+#[utoipa::path(post, path = "/api/games/discard", tag = "Games", request_body = NameBody, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn discard(
     State(st): State<SharedState>,
     Json(b): Json<NameBody>,
@@ -571,6 +580,7 @@ async fn discard(
 /// "<name> <iqn of the newest version> <letter> <1 = its update machine | 0>"; nothing = no iSCSI disk. The update flag
 /// is decided by the peer IP, exactly as the daemon decides who may write. With it, as a header the older scripts do
 /// not look at: `X-Broom-Defender-Skip: 1|0` — the Diskless page's "Defender does not scan the games drives".
+#[utoipa::path(get, path = "/api/games/for", tag = "Games", responses((status = 200, body = String, content_type = "text/plain")))]
 async fn for_client(
     State(st): State<SharedState>,
     ConnectInfo(peer): ConnectInfo<SocketAddr>,
@@ -646,6 +656,15 @@ async fn for_lines(st: SharedState, ip: String) -> String {
         }
     }
     out
+}
+
+/// This module's routes for the OpenAPI document (openapi.rs).
+#[derive(utoipa::OpenApi)]
+#[openapi(paths(status, upsert, delete, set_update, set_cache, save, discard, for_client))]
+struct Api;
+
+pub(crate) fn openapi() -> utoipa::openapi::OpenApi {
+    <Api as utoipa::OpenApi>::openapi()
 }
 
 #[cfg(test)]
