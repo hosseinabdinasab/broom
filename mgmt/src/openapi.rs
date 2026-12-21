@@ -73,6 +73,7 @@ fn modules() -> Vec<utoipa::openapi::OpenApi> {
         crate::volumes::openapi(),
         crate::update::openapi(),
         crate::settings::openapi(),
+        crate::devices::openapi(),
     ]
 }
 

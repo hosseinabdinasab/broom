@@ -153,7 +153,8 @@ fn by_id(machines: &[Machine], id: i64) -> Result<Machine, ApiError> {
         .ok_or((StatusCode::NOT_FOUND, format!("machine {id} not found")))
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::ToSchema)]
+#[schema(as = DevicesUpdateBody)]
 struct UpdateBody {
     id: i64,
     mac: String,
@@ -164,7 +165,7 @@ struct UpdateBody {
     image_id: Option<i64>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::ToSchema)]
 struct BootBody {
     id: i64,
     chain: Option<String>,
@@ -172,6 +173,7 @@ struct BootBody {
 
 /// POST /api/machines/boot {id, chain} — the system a machine boots instead of the automatic one of its group
 /// (chain: one of its entries, /api/machines/detail; null → automatic again).
+#[utoipa::path(post, path = "/api/machines/boot", tag = "Machines", request_body = BootBody, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn boot_choice(
     State(st): State<SharedState>,
     Json(b): Json<BootBody>,
@@ -190,7 +192,7 @@ async fn boot_choice(
     Ok(Json(serde_json::json!({"ok": true})))
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::ToSchema)]
 struct NextBody {
     id: i64,
     what: Option<String>,
@@ -199,6 +201,7 @@ struct NextBody {
 /// POST /api/machines/next {id, what} — a machine's next start only: "capture" (Capture / deploy its disk), "install"
 /// (the installer, on a golden's maintenance machine) or "shell" (iPXE's command line); null takes it back. Dropped
 /// unused after an hour.
+#[utoipa::path(post, path = "/api/machines/next", tag = "Machines", request_body = NextBody, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn boot_next(
     State(st): State<SharedState>,
     Json(b): Json<NextBody>,
@@ -216,6 +219,7 @@ async fn boot_next(
 }
 
 /// POST /api/machines/update — edit one machine (license fields untouched).
+#[utoipa::path(post, path = "/api/machines/update", tag = "Machines", request_body = UpdateBody, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn update(
     State(st): State<SharedState>,
     Json(b): Json<UpdateBody>,
@@ -246,12 +250,13 @@ async fn update(
     Ok(crate::api::ok())
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::ToSchema)]
 struct IdsBody {
     ids: Vec<i64>,
 }
 
 /// POST /api/machines/delete {ids} — its DHCP binding + license key go with it.
+#[utoipa::path(post, path = "/api/machines/delete", tag = "Machines", request_body = IdsBody, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn delete(
     State(st): State<SharedState>,
     Json(b): Json<IdsBody>,
@@ -269,7 +274,7 @@ async fn delete(
     Ok(Json(serde_json::json!({"ok": true, "deleted": n})))
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::ToSchema)]
 struct BulkBody {
     ids: Vec<i64>,
     /// group | image | wake | delete
@@ -279,6 +284,7 @@ struct BulkBody {
 }
 
 /// POST /api/machines/bulk {ids, action, value} — one action on many machines.
+#[utoipa::path(post, path = "/api/machines/bulk", tag = "Machines", request_body = BulkBody, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn bulk(
     State(st): State<SharedState>,
     Json(b): Json<BulkBody>,
@@ -370,7 +376,7 @@ fn next_names(
         .collect()
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::ToSchema)]
 struct RegisterBulk {
     macs: Vec<String>,
     prefix: String,
@@ -379,6 +385,7 @@ struct RegisterBulk {
 }
 
 /// POST /api/machines/register-bulk — new machines (seen by DHCP) get PC01, PC02… and their current IP as fixed IP.
+#[utoipa::path(post, path = "/api/machines/register-bulk", tag = "Machines", request_body = RegisterBulk, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn register_bulk(
     State(st): State<SharedState>,
     Json(b): Json<RegisterBulk>,
@@ -441,6 +448,7 @@ fn csv_field(s: &str) -> String {
 }
 
 /// GET /api/machines/export.csv — mac,hostname,ip,group,notes,image (no license keys).
+#[utoipa::path(get, path = "/api/machines/export.csv", tag = "Machines", responses((status = 200, body = String, content_type = "text/plain"), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn export_csv(State(st): State<SharedState>) -> Result<impl IntoResponse, ApiError> {
     let images = st.db.images().map_err(ise)?;
     let mut out = String::from("mac,hostname,ip,group,notes,image\n");
@@ -629,6 +637,7 @@ fn plan_import(
 }
 
 /// POST /api/machines/import (CSV body) — upsert by MAC; every line checked first, nothing written if one fails.
+#[utoipa::path(post, path = "/api/machines/import", tag = "Machines", request_body(content = String, content_type = "text/plain"), responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn import_csv(
     State(st): State<SharedState>,
     body: Body,
@@ -680,12 +689,13 @@ async fn import_csv(
     ))
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::IntoParams)]
 struct IdQuery {
     id: i64,
 }
 
 /// GET /api/machines/detail?id= — machine + lease + hardware its stage reported + driver packages it gets.
+#[utoipa::path(get, path = "/api/machines/detail", tag = "Machines", params(IdQuery), responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn detail(
     State(st): State<SharedState>,
     axum::Extension(w): axum::Extension<crate::auth::Who>,
@@ -730,6 +740,15 @@ async fn detail(
         "drivers": got,
         "agent_key": crate::agentauth::info(&st, &m.mac),
     })))
+}
+
+/// This module's routes for the OpenAPI document (openapi.rs).
+#[derive(utoipa::OpenApi)]
+#[openapi(paths(update, delete, boot_choice, boot_next, bulk, register_bulk, export_csv, import_csv, detail))]
+struct Api;
+
+pub(crate) fn openapi() -> utoipa::openapi::OpenApi {
+    <Api as utoipa::OpenApi>::openapi()
 }
 
 #[cfg(test)]
