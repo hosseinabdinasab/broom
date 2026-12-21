@@ -113,6 +113,8 @@ const NOT_API: &[&str] = &[
     "/vm-console",
     "/vm-console.js",
     "/novnc/{*path}",
+    "/api-docs",
+    "/api-docs/{file}",
 ];
 
 /// Every `.route("…")` of the server's source.

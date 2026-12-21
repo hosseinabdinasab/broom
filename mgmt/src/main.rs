@@ -4,6 +4,7 @@
 mod activity;
 mod agentauth;
 mod api;
+mod apidocs;
 mod archive;
 mod assets;
 mod auth;
@@ -702,6 +703,7 @@ async fn main() {
         .merge(tls::routes()) // HTTPS certificate (System page)
         .merge(users::routes()) // accounts (owners)
         .merge(openapi::routes()) // the API as an OpenAPI document
+        .merge(apidocs::routes()) // the same, as a page (Swagger UI)
         // Serve boot assets over HTTP (kernel/initrd much faster than TFTP).
         // /tftp/... -> <home>/tftp/... (e.g. http://SERVER/tftp/broom-stage/vmlinuz); a Windows golden set to RAM
         // from its RAM copy.
