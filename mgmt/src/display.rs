@@ -102,6 +102,7 @@ pub(crate) fn info(st: &SharedState, m: &Machine) -> serde_json::Value {
 }
 
 #[derive(Deserialize, utoipa::ToSchema)]
+#[schema(as = DisplaySetBody)]
 struct SetBody {
     /// These machines' own setting…
     #[serde(default)]
