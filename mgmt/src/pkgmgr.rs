@@ -336,6 +336,7 @@ fn worker(steps: Vec<Vec<String>>, feature: Feature) {
 // ---------- web ----------
 
 /// GET /api/packages → the package manager, what is missing, the command, the last install.
+#[utoipa::path(get, path = "/api/packages", tag = "Server", responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn status() -> Result<Json<serde_json::Value>, ApiError> {
     tokio::task::spawn_blocking(|| {
         let has = |p: &str| crate::onboard::which(p).is_some();
@@ -370,7 +371,7 @@ async fn status() -> Result<Json<serde_json::Value>, ApiError> {
     .map_err(ise)
 }
 
-#[derive(serde::Deserialize, Default)]
+#[derive(serde::Deserialize, Default, utoipa::ToSchema)]
 struct InstallBody {
     /// vm (default) | xfs: what to install for.
     #[serde(default)]
@@ -378,6 +379,7 @@ struct InstallBody {
 }
 
 /// POST /api/packages/install {feature} (owner: a command that runs as root) — installs what `feature` lacks.
+#[utoipa::path(post, path = "/api/packages/install", tag = "Server", request_body = InstallBody, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn install(body: Option<Json<InstallBody>>) -> Result<Json<serde_json::Value>, ApiError> {
     if !crate::preflight::is_root() {
         return Err(bad("Broom must run as root to install packages"));
@@ -418,6 +420,15 @@ async fn install(body: Option<Json<InstallBody>>) -> Result<Json<serde_json::Val
     tracing::info!("packages: running {}", command_line(&planned));
     std::thread::spawn(move || worker(planned, feature));
     Ok(crate::api::ok())
+}
+
+/// This module's routes for the OpenAPI document (openapi.rs).
+#[derive(utoipa::OpenApi)]
+#[openapi(paths(status, install))]
+struct Api;
+
+pub(crate) fn openapi() -> utoipa::openapi::OpenApi {
+    <Api as utoipa::OpenApi>::openapi()
 }
 
 #[cfg(test)]
