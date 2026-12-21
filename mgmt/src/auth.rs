@@ -702,6 +702,7 @@ pub async fn security_headers(req: Request<Body>, next: Next) -> Response {
 }
 
 /// GET /api/auth/status (public) — is there an account yet, is this browser signed in, as whom.
+#[utoipa::path(get, path = "/api/auth/status", tag = "Sign-in", responses((status = 200, body = serde_json::Value)))]
 async fn status(State(st): State<SharedState>, req: Request<Body>) -> Json<serde_json::Value> {
     let w = session_token(req.headers()).and_then(|t| who(&st, &t));
     Json(serde_json::json!({
@@ -737,7 +738,7 @@ fn new_session(st: &SharedState, u: &User, sk: &[u8; 32]) -> Result<String, ApiE
     Ok(tok)
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::ToSchema)]
 struct HelloBody {
     user: String,
     cnonce: String,
@@ -798,6 +799,7 @@ fn fake_salt(user: &str) -> String {
 }
 
 /// POST /api/auth/hello {user, cnonce} (public) — handshake step 1 → 2: {hs, salt, iter, snonce} for that account.
+#[utoipa::path(post, path = "/api/auth/hello", tag = "Sign-in", request_body = HelloBody, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn hello(
     ConnectInfo(peer): ConnectInfo<SocketAddr>,
     State(st): State<SharedState>,
@@ -841,7 +843,7 @@ async fn hello(
     ))
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::ToSchema)]
 struct ProofBody {
     hs: String,
     proof: String,
@@ -887,6 +889,7 @@ fn finish(
 }
 
 /// POST /api/auth/login {hs, proof} (public) — handshake step 3 → 4: {server_proof} + a session cookie.
+#[utoipa::path(post, path = "/api/auth/login", tag = "Sign-in", request_body = ProofBody, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn login(
     State(st): State<SharedState>,
     ConnectInfo(peer): ConnectInfo<SocketAddr>,
@@ -900,7 +903,7 @@ async fn login(
     ))
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::ToSchema)]
 struct SetupBody {
     #[serde(default)]
     user: String,
@@ -911,6 +914,7 @@ struct SetupBody {
 /// POST /api/auth/setup {user, cred} — the FIRST owner account (none exists yet). Its verifier comes sealed with the
 /// setup token printed to the server log at startup: neither the token nor the password crosses the network. Logs the
 /// caller. The page then signs in with the new password.
+#[utoipa::path(post, path = "/api/auth/setup", tag = "Sign-in", request_body = SetupBody, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn setup(
     State(st): State<SharedState>,
     ConnectInfo(peer): ConnectInfo<SocketAddr>,
@@ -947,7 +951,7 @@ async fn setup(
     Ok(crate::api::ok())
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::ToSchema)]
 struct NewPw {
     /// A fresh handshake with the CURRENT password (hello first)…
     hs: String,
@@ -958,6 +962,7 @@ struct NewPw {
 
 /// POST /api/password {hs, proof, cred} — change your own password. Your other sessions end; this browser gets a
 /// fresh cookie (the handshake's session key) and stays in. → {server_proof}
+#[utoipa::path(post, path = "/api/password", tag = "Sign-in", request_body = NewPw, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn change_pw(
     State(st): State<SharedState>,
     ConnectInfo(peer): ConnectInfo<SocketAddr>,
@@ -1017,6 +1022,7 @@ async fn change_pw(
 
 /// POST /api/auth/logout — end this session (deleted on the server, a copy of the cookie is dead too) + clear the
 /// cookie.
+#[utoipa::path(post, path = "/api/auth/logout", tag = "Sign-in", responses((status = 200, description = "Done: the answer has no body")))]
 async fn logout(State(st): State<SharedState>, req: Request<Body>) -> impl IntoResponse {
     if let Some(t) = session_token(req.headers())
         && let Err(e) = st.db.delete_session(&session_id(&t))
@@ -1024,6 +1030,15 @@ async fn logout(State(st): State<SharedState>, req: Request<Body>) -> impl IntoR
         tracing::error!("logout: session not deleted: {e}");
     }
     (session_cookie("", 0), crate::api::ok())
+}
+
+/// This module's routes for the OpenAPI document (openapi.rs).
+#[derive(utoipa::OpenApi)]
+#[openapi(paths(status, setup, hello, login, logout, change_pw))]
+struct Api;
+
+pub(crate) fn openapi() -> utoipa::openapi::OpenApi {
+    <Api as utoipa::OpenApi>::openapi()
 }
 
 #[cfg(test)]
