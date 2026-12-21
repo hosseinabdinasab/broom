@@ -101,7 +101,7 @@ pub(crate) fn info(st: &SharedState, m: &Machine) -> serde_json::Value {
     })
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::ToSchema)]
 struct SetBody {
     /// These machines' own setting…
     #[serde(default)]
@@ -115,6 +115,7 @@ struct SetBody {
 
 /// POST /api/machines/display {ids | group, mode} — set (or with mode "" remove) the resolution + refresh; machines whose
 /// agent is connected get it at once. → {ok, sent}.
+#[utoipa::path(post, path = "/api/machines/display", tag = "Machines", request_body = SetBody, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn set(
     State(st): State<SharedState>,
     Json(b): Json<SetBody>,
@@ -179,6 +180,15 @@ async fn set(
         )
     );
     Ok(Json(serde_json::json!({"ok": true, "sent": sent})))
+}
+
+/// This module's routes for the OpenAPI document (openapi.rs).
+#[derive(utoipa::OpenApi)]
+#[openapi(paths(set))]
+struct Api;
+
+pub(crate) fn openapi() -> utoipa::openapi::OpenApi {
+    <Api as utoipa::OpenApi>::openapi()
 }
 
 #[cfg(test)]
