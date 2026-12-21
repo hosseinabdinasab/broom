@@ -126,7 +126,7 @@ impl Drop for Writer {
     }
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::IntoParams)]
 struct LogQuery {
     #[serde(default)]
     after: u64,
@@ -138,6 +138,7 @@ struct LogQuery {
 }
 
 /// GET /api/logs?after=&level=&q= — {lines: [{seq, text}], last}.
+#[utoipa::path(get, path = "/api/logs", tag = "Logs", params(LogQuery), responses((status = 200, body = serde_json::Value)))]
 async fn logs(Query(p): Query<LogQuery>) -> Json<serde_json::Value> {
     let min = match p.level.as_str() {
         "error" => 3,
@@ -149,6 +150,15 @@ async fn logs(Query(p): Query<LogQuery>) -> Json<serde_json::Value> {
         "lines": lines.iter().map(|(s, t)| serde_json::json!({"seq": s, "text": t})).collect::<Vec<_>>(),
         "last": last,
     }))
+}
+
+/// This module's routes for the OpenAPI document (openapi.rs).
+#[derive(utoipa::OpenApi)]
+#[openapi(paths(logs))]
+struct Api;
+
+pub(crate) fn openapi() -> utoipa::openapi::OpenApi {
+    <Api as utoipa::OpenApi>::openapi()
 }
 
 #[cfg(test)]
