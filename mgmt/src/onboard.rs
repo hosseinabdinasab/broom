@@ -1000,6 +1000,7 @@ fn vm_asking(
 }
 
 /// GET /api/onboard/job?t= (public: the job's VM) — what the script installs: the cards and the driver packages.
+#[utoipa::path(get, path = "/api/onboard/job", tag = "Add hardware", params(("t" = Option<String>, Query)), responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn vm_job_json(
     State(st): State<SharedState>,
     axum::extract::ConnectInfo(peer): axum::extract::ConnectInfo<std::net::SocketAddr>,
@@ -1013,6 +1014,7 @@ async fn vm_job_json(
 
 /// GET /api/onboard/drivers?t= (public: the job's VM) — the library's driver packages of this job, one folder each, in a
 /// tar (Windows' tar.exe unpacks it).
+#[utoipa::path(get, path = "/api/onboard/drivers", tag = "Add hardware", params(("t" = Option<String>, Query)), responses((status = 200, body = Vec<u8>, content_type = "application/octet-stream"), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn vm_drivers(
     State(st): State<SharedState>,
     axum::extract::ConnectInfo(peer): axum::extract::ConnectInfo<std::net::SocketAddr>,
@@ -1030,6 +1032,7 @@ async fn vm_drivers(
 const VM_LOG_MAX: usize = 100_000;
 
 /// POST /api/onboard/result?t= (public: the job's VM) — {ok, msg, nics, windows, log}: what the script did per card.
+#[utoipa::path(post, path = "/api/onboard/result", tag = "Add hardware", params(("t" = Option<String>, Query)), request_body(content = String, content_type = "text/plain"), responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn vm_result(
     State(st): State<SharedState>,
     axum::extract::ConnectInfo(peer): axum::extract::ConnectInfo<std::net::SocketAddr>,
@@ -1240,6 +1243,7 @@ fn fail(st: &SharedState, token: &str, msg: &str) {
 // ---------- API ----------
 
 /// GET /api/onboard — the job (token hidden) and each golden's hardware.
+#[utoipa::path(get, path = "/api/onboard", tag = "Add hardware", responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn status(State(st): State<SharedState>) -> Result<Json<serde_json::Value>, ApiError> {
     let j = job(&st).map(|mut j| {
         j.token.clear();
@@ -1252,13 +1256,15 @@ async fn status(State(st): State<SharedState>) -> Result<Json<serde_json::Value>
     ))
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::ToSchema)]
+#[schema(as = OnboardStartBody)]
 struct StartBody {
     golden: String,
     machine: i64,
 }
 
 /// POST /api/onboard/start {golden, machine} — that machine's next network boot reports its network card(s).
+#[utoipa::path(post, path = "/api/onboard/start", tag = "Add hardware", request_body = StartBody, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn start(
     State(st): State<SharedState>,
     Json(b): Json<StartBody>,
@@ -1345,6 +1351,7 @@ async fn start(
 }
 
 /// POST /api/onboard/cancel — stop the job (a running VM is killed; its work discarded).
+#[utoipa::path(post, path = "/api/onboard/cancel", tag = "Add hardware", responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn cancel(State(st): State<SharedState>) -> Result<Json<serde_json::Value>, ApiError> {
     let Some(j) = job(&st).filter(active) else {
         return Ok(ok());
@@ -1362,6 +1369,7 @@ async fn cancel(State(st): State<SharedState>) -> Result<Json<serde_json::Value>
 
 /// POST /api/onboard/retry — run the VM step again with the cards the PC reported (a failed or cancelled job; the PC
 /// does not need to boot Windows PE again).
+#[utoipa::path(post, path = "/api/onboard/retry", tag = "Add hardware", responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn retry(State(st): State<SharedState>) -> Result<Json<serde_json::Value>, ApiError> {
     let j = job(&st).ok_or_else(|| bad("no job"))?;
     if active(&j) {
@@ -1423,6 +1431,7 @@ pub(crate) fn from_job_machine(job_mac: &str, seen: Option<&str>) -> bool {
 }
 
 /// POST /api/onboard/report?t= (public: Windows PE) — pnputil's text; starts the VM step.
+#[utoipa::path(post, path = "/api/onboard/report", tag = "Add hardware", params(("t" = Option<String>, Query)), request_body(content = String, content_type = "text/plain"), responses((status = 200, body = String, content_type = "text/plain"), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn report(
     State(st): State<SharedState>,
     axum::extract::ConnectInfo(peer): axum::extract::ConnectInfo<std::net::SocketAddr>,
@@ -1497,6 +1506,7 @@ async fn report(
 }
 
 /// GET /api/onboard/state?t= (public: Windows PE) — {state, msg}; an unknown token answers state "".
+#[utoipa::path(get, path = "/api/onboard/state", tag = "Add hardware", params(("t" = Option<String>, Query)), responses((status = 200, body = serde_json::Value)))]
 async fn state_q(
     State(st): State<SharedState>,
     axum::extract::ConnectInfo(peer): axum::extract::ConnectInfo<std::net::SocketAddr>,
@@ -1527,6 +1537,7 @@ fn job_machine(st: &SharedState, peer: &str) -> Result<(Job, Machine), String> {
 }
 
 /// GET /boot/onboard?golden=&mac=&ip= (public: iPXE) — Windows PE for the waiting job's machine.
+#[utoipa::path(get, path = "/boot/onboard", tag = "Add hardware", params(("golden" = Option<String>, Query), ("mac" = Option<String>, Query), ("ip" = Option<String>, Query)), responses((status = 200, body = String, content_type = "text/plain"), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn boot(
     State(st): State<SharedState>,
     axum::extract::ConnectInfo(peer): axum::extract::ConnectInfo<std::net::SocketAddr>,
@@ -1589,6 +1600,7 @@ async fn boot(
 }
 
 /// GET /boot/onboard/{file}?t= (public: iPXE) — wimboot, the Windows PE files, startnet.cmd, broom-report.exe.
+#[utoipa::path(get, path = "/boot/onboard/{file}", tag = "Add hardware", params(("file" = String, Path), ("t" = Option<String>, Query)), responses((status = 200, body = Vec<u8>, content_type = "application/octet-stream"), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn file(
     State(st): State<SharedState>,
     axum::extract::ConnectInfo(peer): axum::extract::ConnectInfo<std::net::SocketAddr>,
@@ -1673,6 +1685,15 @@ async fn file(
         }
         _ => Err((StatusCode::NOT_FOUND, "no such file".into())),
     }
+}
+
+/// This module's routes for the OpenAPI document (openapi.rs).
+#[derive(utoipa::OpenApi)]
+#[openapi(paths(status, start, cancel, retry, vm_job_json, vm_drivers, vm_result, report, state_q, boot, file))]
+struct Api;
+
+pub(crate) fn openapi() -> utoipa::openapi::OpenApi {
+    <Api as utoipa::OpenApi>::openapi()
 }
 
 #[cfg(test)]
