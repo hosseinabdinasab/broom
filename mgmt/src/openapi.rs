@@ -80,6 +80,7 @@ fn modules() -> Vec<utoipa::openapi::OpenApi> {
         crate::vmmaint::openapi(),
         crate::onboard::openapi(),
         crate::diag::openapi(),
+        crate::diskless::openapi(),
     ]
 }
 

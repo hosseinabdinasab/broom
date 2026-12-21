@@ -1184,6 +1184,7 @@ pub(crate) fn script_text(st: &SharedState) -> String {
 /// GET /broom-diskless.ps1 — the script installed on a golden (irm … | iex), with this server's address. To the VM of
 /// a running Add hardware job (onboard.rs) it is the job's script: the golden's startup task fetches this at every
 /// start and runs it instead of its own copy.
+#[utoipa::path(get, path = "/broom-diskless.ps1", tag = "Diskless", responses((status = 200, body = String, content_type = "text/plain")))]
 async fn script(
     State(st): State<SharedState>,
     axum::extract::ConnectInfo(peer): axum::extract::ConnectInfo<std::net::SocketAddr>,
@@ -1200,6 +1201,7 @@ async fn script(
 }
 
 /// GET /broom-diskless.sh — the same for Linux goldens (curl … | sudo sh; Broom's Ubuntu installs run it themselves).
+#[utoipa::path(get, path = "/broom-diskless.sh", tag = "Diskless", responses((status = 200, body = String, content_type = "text/plain")))]
 async fn script_sh(
     State(st): State<SharedState>,
 ) -> ([(axum::http::HeaderName, &'static str); 1], String) {
@@ -1229,6 +1231,7 @@ fn maint_asking(st: &SharedState, name: &str, peer: &str) -> Result<Golden, ApiE
 
 /// GET /boot/iso/{golden}/{vmlinuz|initrd|installer.iso} — the golden's installer (casper_files), for its maintenance
 /// machine only.
+#[utoipa::path(get, path = "/boot/iso/{golden}/{file}", tag = "Diskless", params(("golden" = String, Path), ("file" = String, Path)), responses((status = 200, body = Vec<u8>, content_type = "application/octet-stream"), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn iso_file(
     State(st): State<SharedState>,
     axum::extract::ConnectInfo(peer): axum::extract::ConnectInfo<std::net::SocketAddr>,
@@ -1262,6 +1265,7 @@ async fn iso_file(
 
 /// GET /boot/nocloud/{golden}/{meta-data|user-data|vendor-data} — the autoinstall seed of the golden's Ubuntu install
 /// (nocloud_user_data), for its maintenance machine only.
+#[utoipa::path(get, path = "/boot/nocloud/{golden}/{file}", tag = "Diskless", params(("golden" = String, Path), ("file" = String, Path)), responses((status = 200, body = String, content_type = "text/plain"), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn nocloud(
     State(st): State<SharedState>,
     axum::extract::ConnectInfo(peer): axum::extract::ConnectInfo<std::net::SocketAddr>,
@@ -1316,6 +1320,7 @@ fn asking(
 /// GET /api/diskless/client[?fmt=env] (public) — what the asking machine is: role diskless (with its golden version,
 /// whether this boot is its first on that version, its name) / maintenance / none. fmt=env: KEY=value lines for
 /// broom-diskless.sh.
+#[utoipa::path(get, path = "/api/diskless/client", tag = "Diskless", params(("fmt" = Option<String>, Query)), responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn client(
     State(st): State<SharedState>,
     axum::extract::ConnectInfo(peer): axum::extract::ConnectInfo<std::net::SocketAddr>,
@@ -1472,7 +1477,7 @@ pub(crate) fn boot_check_merge(old: Option<BootCheck>, r: &BootReport, now: u64)
     }
 }
 
-#[derive(Deserialize, Default, Debug)]
+#[derive(Deserialize, Default, Debug, utoipa::ToSchema)]
 pub(crate) struct BootReport {
     #[serde(default)]
     pub start: bool,
@@ -1487,6 +1492,7 @@ pub(crate) struct BootReport {
 /// POST /api/diskless/client/boot-cards (public) {start, ok, restored, missing} — the guard of a maintenance session
 /// (the golden's maintenance machine, or the maintenance VM on this server) reports its network cards' drivers.
 /// Anyone else is 403 and changes nothing.
+#[utoipa::path(post, path = "/api/diskless/client/boot-cards", tag = "Diskless", request_body = BootReport, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn boot_cards_report(
     State(st): State<SharedState>,
     axum::extract::ConnectInfo(peer): axum::extract::ConnectInfo<std::net::SocketAddr>,
@@ -1571,6 +1577,7 @@ pub(crate) fn client_env(v: &serde_json::Value) -> String {
 /// POST /api/diskless/client/base-done (public) — the asking machine finished its first-boot setup on its golden version
 /// (and restarts now): that session becomes its base at the next boot. Accepted once, on a first boot, within
 /// FIRST_BOOT_S of its start (`first_boot_step`); anything else is 403 and changes nothing.
+#[utoipa::path(post, path = "/api/diskless/client/base-done", tag = "Diskless", request_body(content = String, content_type = "text/plain"), responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn base_done(
     State(st): State<SharedState>,
     axum::extract::ConnectInfo(peer): axum::extract::ConnectInfo<std::net::SocketAddr>,
@@ -1651,6 +1658,7 @@ pub(crate) fn prep_report(body: &str) -> String {
 /// its start. The key is a new one for each base (agentauth::hand_to_base): the one in an older base stops working.
 /// Anything else: 403. The maintenance machine never gets one: what it writes goes into the golden, which every
 /// machine shares.
+#[utoipa::path(get, path = "/api/diskless/client/agent-key", tag = "Diskless", responses((status = 200, body = String, content_type = "text/plain"), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn agent_key(
     State(st): State<SharedState>,
     axum::extract::ConnectInfo(peer): axum::extract::ConnectInfo<std::net::SocketAddr>,
@@ -1760,7 +1768,7 @@ pub(crate) fn hook_text(body: &str) -> String {
         .collect()
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::ToSchema)]
 struct HookBody {
     /// The golden.
     name: String,
@@ -1770,6 +1778,7 @@ struct HookBody {
 
 /// POST /api/diskless/hook {name, script} (owner) — the golden's set-up step kept on the server. Each machine runs
 /// it when it next builds its base: at its first boot on a new golden version, or after "Set up again".
+#[utoipa::path(post, path = "/api/diskless/hook", tag = "Diskless", request_body = HookBody, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn set_hook(
     State(st): State<SharedState>,
     Json(b): Json<HookBody>,
@@ -1806,13 +1815,14 @@ async fn set_hook(
     Ok(ok())
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::IntoParams)]
 struct HookOutQuery {
     name: String,
     id: i64,
 }
 
 /// GET /api/diskless/hook/out?name=&id= — what the step printed on that machine the last time it ran there.
+#[utoipa::path(get, path = "/api/diskless/hook/out", tag = "Diskless", params(HookOutQuery), responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn hook_out(
     State(st): State<SharedState>,
     Query(q): Query<HookOutQuery>,
@@ -1850,6 +1860,7 @@ fn building_base(st: &SharedState, peer: &str) -> Result<(Machine, String), ApiE
 
 /// GET /api/diskless/client/base-hook (public) — the asking machine's golden's set-up step kept on the server, while
 /// that machine builds its base; 204 when the golden has none.
+#[utoipa::path(get, path = "/api/diskless/client/base-hook", tag = "Diskless", responses((status = 200, body = String, content_type = "text/plain"), (status = 204, description = "Nothing to send"), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn client_hook(
     State(st): State<SharedState>,
     axum::extract::ConnectInfo(peer): axum::extract::ConnectInfo<std::net::SocketAddr>,
@@ -1872,6 +1883,7 @@ async fn client_hook(
 
 /// POST /api/diskless/client/hook-out (public) — what that step printed on the asking machine (its first line: how
 /// it ended), kept for the Diskless page.
+#[utoipa::path(post, path = "/api/diskless/client/hook-out", tag = "Diskless", request_body(content = String, content_type = "text/plain"), responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn client_hook_out(
     State(st): State<SharedState>,
     axum::extract::ConnectInfo(peer): axum::extract::ConnectInfo<std::net::SocketAddr>,
@@ -1902,6 +1914,7 @@ async fn client_hook_out(
 // ---------- API ----------
 
 /// GET /api/diskless — goldens (with what the daemon reports), ISO library, the three places, machines (pickers).
+#[utoipa::path(get, path = "/api/diskless", tag = "Diskless", responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn status(
     State(st): State<SharedState>,
     axum::Extension(w): axum::Extension<crate::auth::Who>,
@@ -1976,7 +1989,8 @@ async fn status(
     })))
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::ToSchema)]
+#[schema(as = DisklessGoldenBody)]
 struct GoldenBody {
     name: String,
     #[serde(default = "default_os")]
@@ -1990,6 +2004,7 @@ struct GoldenBody {
 
 /// POST /api/diskless/golden {name, os=windows, size_gb, iso, groups} — a new blank golden, or change one (same name).
 /// golden.img is sparse and can only grow; its OS can't change once created.
+#[utoipa::path(post, path = "/api/diskless/golden", tag = "Diskless", request_body = GoldenBody, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn upsert(
     State(st): State<SharedState>,
     Json(b): Json<GoldenBody>,
@@ -2068,7 +2083,8 @@ async fn upsert(
     Ok(ok())
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::ToSchema)]
+#[schema(as = DisklessNameBody)]
 struct NameBody {
     name: String,
 }
@@ -2100,6 +2116,7 @@ fn idle(name: &str) -> Result<(), String> {
 }
 
 /// POST /api/diskless/golden/delete {name} — the golden, its versions and every machine's layers of it.
+#[utoipa::path(post, path = "/api/diskless/golden/delete", tag = "Diskless", request_body = NameBody, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn delete(
     State(st): State<SharedState>,
     Json(b): Json<NameBody>,
@@ -2152,7 +2169,7 @@ async fn delete(
     Ok(ok())
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::ToSchema)]
 struct MaintBody {
     name: String,
     /// The maintenance machine; None = maintenance off.
@@ -2160,6 +2177,7 @@ struct MaintBody {
 }
 
 /// POST /api/diskless/maint {name, id} — the machine whose next boots install / maintain the golden (writable).
+#[utoipa::path(post, path = "/api/diskless/maint", tag = "Diskless", request_body = MaintBody, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn set_maint(
     State(st): State<SharedState>,
     Json(b): Json<MaintBody>,
@@ -2244,6 +2262,7 @@ fn with_maint_off<T>(
 }
 
 /// POST /api/diskless/save {name} — the maintenance work becomes the golden's next version (machine must be off).
+#[utoipa::path(post, path = "/api/diskless/save", tag = "Diskless", request_body = NameBody, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn save(
     State(st): State<SharedState>,
     Json(b): Json<NameBody>,
@@ -2286,6 +2305,7 @@ fn vm_off(name: &str) -> Result<(), ApiError> {
 }
 
 /// POST /api/diskless/discard {name} — throw the maintenance work away.
+#[utoipa::path(post, path = "/api/diskless/discard", tag = "Diskless", request_body = NameBody, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn discard(
     State(st): State<SharedState>,
     Json(b): Json<NameBody>,
@@ -2342,7 +2362,7 @@ pub(crate) fn free_pct(st: &SharedState) -> u8 {
 /// next boot's plan drops that base (base_plan).
 const REBUILD: &str = "rebuild";
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::ToSchema)]
 struct RebuildBody {
     /// The golden.
     name: String,
@@ -2354,6 +2374,7 @@ struct RebuildBody {
 /// `name`: its base is dropped then (its name, its Remote agent key and files, Windows' own first-boot work are
 /// made anew). The way back when a base went wrong — a first boot cut short, or made by something else that
 /// answered at the machine's address.
+#[utoipa::path(post, path = "/api/diskless/rebuild", tag = "Diskless", request_body = RebuildBody, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn rebuild(
     State(st): State<SharedState>,
     Json(b): Json<RebuildBody>,
@@ -2406,7 +2427,7 @@ pub(crate) fn pagefile_gb(st: &SharedState) -> u64 {
 
 /// What a Windows diskless machine sets in Windows while it builds its base (broom-diskless.ps1's Prep), chosen on
 /// the Diskless page; all on by default. Off = that part of Windows is left as the golden has it.
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, utoipa::ToSchema)]
 #[serde(default)]
 pub(crate) struct WinPrep {
     /// No Windows Update on the machines (it would start over after every wipe).
@@ -2498,6 +2519,7 @@ static PREP_SENT: parking_lot::Mutex<std::collections::BTreeMap<String, String>>
 /// defender_skip_games, firewall_off, uac_no_prompt, game_mode} (owner) — what the Windows machines set while they
 /// build their base. A change makes each machine set itself up again at its next boot (its base is dropped then). A
 /// field not sent is at its default (the first four on, the others off).
+#[utoipa::path(post, path = "/api/diskless/windows", tag = "Diskless", request_body = WinPrep, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn set_windows(
     State(st): State<SharedState>,
     Json(w): Json<WinPrep>,
@@ -2530,7 +2552,7 @@ async fn set_windows(
     Ok(ok())
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::ToSchema)]
 struct RoomBody {
     pc_gb: u64,
     free_pct: u8,
@@ -2541,6 +2563,7 @@ struct RoomBody {
 
 /// POST /api/diskless/room {pc_gb, free_pct} (owner) — the room for the machines' writes (see above). Machines get a
 /// change at their next boot.
+#[utoipa::path(post, path = "/api/diskless/room", tag = "Diskless", request_body = RoomBody, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn set_room(
     State(st): State<SharedState>,
     Json(b): Json<RoomBody>,
@@ -2584,7 +2607,7 @@ async fn set_room(
     Ok(ok())
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::ToSchema)]
 struct VolumeBody {
     /// "golden" | "writeback" | "iso".
     kind: String,
@@ -2595,6 +2618,7 @@ struct VolumeBody {
 
 /// POST /api/diskless/volume {kind, id} — where goldens / the machines' layers / the ISO library live. Only while that
 /// place is empty (nothing is moved).
+#[utoipa::path(post, path = "/api/diskless/volume", tag = "Diskless", request_body = VolumeBody, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn set_volume(
     State(st): State<SharedState>,
     Json(b): Json<VolumeBody>,
@@ -2632,7 +2656,7 @@ fn iso_upload_dir(st: &SharedState) -> Result<PathBuf, ApiError> {
     Ok(dir_of(st, "iso").map_err(bad)?.join(".upload"))
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::ToSchema)]
 struct IsoStart {
     name: String,
     #[serde(default = "default_os")]
@@ -2640,6 +2664,7 @@ struct IsoStart {
 }
 
 /// POST /api/diskless/iso/upload-start {name, os=windows} — begin uploading an installer ISO (drops a half-done one).
+#[utoipa::path(post, path = "/api/diskless/iso/upload-start", tag = "Diskless", request_body = IsoStart, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn iso_start(
     State(st): State<SharedState>,
     Json(b): Json<IsoStart>,
@@ -2659,7 +2684,7 @@ async fn iso_start(
     Ok(ok())
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::IntoParams)]
 struct IsoChunk {
     name: String,
     offset: u64,
@@ -2667,6 +2692,7 @@ struct IsoChunk {
 }
 
 /// PUT /api/diskless/iso/upload-chunk?name=&offset=&total= — up to 16 MB of the ISO at `offset`, in any order.
+#[utoipa::path(put, path = "/api/diskless/iso/upload-chunk", tag = "Diskless", params(IsoChunk), request_body(content = Vec<u8>, content_type = "application/octet-stream"), responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn iso_chunk(
     State(st): State<SharedState>,
     Query(q): Query<IsoChunk>,
@@ -2681,6 +2707,7 @@ async fn iso_chunk(
 }
 
 /// POST /api/diskless/iso/upload-done {name, os} — the upload joins the library.
+#[utoipa::path(post, path = "/api/diskless/iso/upload-done", tag = "Diskless", request_body = IsoStart, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn iso_done(
     State(st): State<SharedState>,
     Json(b): Json<IsoStart>,
@@ -2719,13 +2746,14 @@ async fn iso_done(
     Ok(ok())
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::ToSchema)]
 struct IsoOs {
     name: String,
     os: String,
 }
 
 /// POST /api/diskless/iso/os {name, os} — correct an ISO's OS.
+#[utoipa::path(post, path = "/api/diskless/iso/os", tag = "Diskless", request_body = IsoOs, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn iso_os(
     State(st): State<SharedState>,
     Json(b): Json<IsoOs>,
@@ -2743,6 +2771,7 @@ async fn iso_os(
 }
 
 /// POST /api/diskless/iso/delete {name} — refused while a golden names it as its installer.
+#[utoipa::path(post, path = "/api/diskless/iso/delete", tag = "Diskless", request_body = NameBody, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn iso_delete(
     State(st): State<SharedState>,
     Json(b): Json<NameBody>,
@@ -2768,6 +2797,15 @@ async fn iso_delete(
     }
     tracing::info!("ISO library: {} deleted", b.name);
     Ok(ok())
+}
+
+/// This module's routes for the OpenAPI document (openapi.rs).
+#[derive(utoipa::OpenApi)]
+#[openapi(paths(status, upsert, delete, set_maint, save, discard, set_volume, set_room, set_windows, rebuild, set_hook, hook_out, iso_start, iso_chunk, iso_done, iso_os, iso_delete, script, script_sh, client, base_done, agent_key, client_hook, client_hook_out, boot_cards_report, iso_file, nocloud))]
+struct Api;
+
+pub(crate) fn openapi() -> utoipa::openapi::OpenApi {
+    <Api as utoipa::OpenApi>::openapi()
 }
 
 #[cfg(test)]
