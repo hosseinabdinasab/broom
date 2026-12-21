@@ -469,6 +469,7 @@ pub async fn restart(st: &SharedState) -> Result<String, String> {
 // ---------- API ----------
 
 /// GET /api/dns — the settings + what it does now.
+#[utoipa::path(get, path = "/api/dns", tag = "Network", responses((status = 200, body = serde_json::Value)))]
 async fn status(State(st): State<SharedState>) -> Json<serde_json::Value> {
     Json(serde_json::json!({
         "mode": st.db.get_config("dns_mode", "off"),
@@ -485,7 +486,7 @@ async fn status(State(st): State<SharedState>) -> Json<serde_json::Value> {
     }))
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::ToSchema)]
 struct DnsBody {
     mode: String,
     #[serde(default)]
@@ -503,6 +504,7 @@ struct DnsBody {
 
 /// POST /api/dns {mode, resolve, upstream, exempt_groups, exempt_ips, grace_min} — saved, then DHCP (option 6) and DNS
 /// restart.
+#[utoipa::path(post, path = "/api/dns", tag = "Network", request_body = DnsBody, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn set(
     State(st): State<SharedState>,
     Json(b): Json<DnsBody>,
@@ -557,6 +559,15 @@ async fn set(
     // The DHCP server hands out this server as DNS (or the list again): restart it like an Apply — it restarts DNS too.
     let msg = crate::dhcp::start(&st).await.map_err(bad)?;
     Ok(Json(serde_json::json!({"ok": true, "status": msg})))
+}
+
+/// This module's routes for the OpenAPI document (openapi.rs).
+#[derive(utoipa::OpenApi)]
+#[openapi(paths(status, set))]
+struct Api;
+
+pub(crate) fn openapi() -> utoipa::openapi::OpenApi {
+    <Api as utoipa::OpenApi>::openapi()
 }
 
 #[cfg(test)]
