@@ -189,6 +189,7 @@ pub(crate) fn full_disk(
 /// GET /api/images/deploy-map?name= (owner) — what a client's Deploy (capture.rs) writes: the image's whole disk
 /// ({total, firmware, stamp, ranges: [[start, end]…]} — only the ranges that hold data). `stamp` names this golden:
 /// the chunks are refused once it changed (a publish / upload meanwhile), so a disk never gets two goldens mixed.
+#[utoipa::path(get, path = "/api/images/deploy-map", tag = "Images", params(DeployQ), responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 pub(crate) async fn deploy_map(
     axum::extract::State(st): axum::extract::State<SharedState>,
     axum::extract::Query(q): axum::extract::Query<DeployQ>,
@@ -212,6 +213,7 @@ pub(crate) async fn deploy_map(
 }
 
 /// GET /api/images/deploy-chunk?name=&stamp=&offset=&len= (owner) — `len` (≤ 16 MB) bytes of that whole disk.
+#[utoipa::path(get, path = "/api/images/deploy-chunk", tag = "Images", params(DeployQ), responses((status = 200, body = Vec<u8>, content_type = "application/octet-stream"), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 pub(crate) async fn deploy_chunk(
     axum::extract::State(st): axum::extract::State<SharedState>,
     axum::extract::ConnectInfo(peer): axum::extract::ConnectInfo<std::net::SocketAddr>,
@@ -242,7 +244,7 @@ pub(crate) async fn deploy_chunk(
     .map_err(|e| bad(400, e))
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::IntoParams)]
 pub(crate) struct DeployQ {
     name: String,
     #[serde(default)]
@@ -329,6 +331,15 @@ fn vmx(name: &str, os: &str, firmware: &str) -> String {
          ethernet0.present = \"TRUE\"\nethernet0.virtualDev = \"e1000e\"\nethernet0.connectionType = \"nat\"\nethernet0.addressType = \"generated\"\n\
          usb.present = \"TRUE\"\nehci.present = \"TRUE\"\nusb_xhci.present = \"TRUE\"\nsvga.present = \"TRUE\"\n"
     )
+}
+
+/// This module's routes for the OpenAPI document (openapi.rs).
+#[derive(utoipa::OpenApi)]
+#[openapi(paths(deploy_map, deploy_chunk))]
+struct Api;
+
+pub(crate) fn openapi() -> utoipa::openapi::OpenApi {
+    <Api as utoipa::OpenApi>::openapi()
 }
 
 #[cfg(test)]
