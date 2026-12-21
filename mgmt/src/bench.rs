@@ -141,6 +141,7 @@ fn is_pending(mac: &str) -> bool {
 // ---------- admin ----------
 
 /// GET /api/bench — the newest result of each kind per machine + the server, the machines, what waits for a boot.
+#[utoipa::path(get, path = "/api/bench", tag = "Benchmark", responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn overview(State(st): State<SharedState>) -> Result<Json<serde_json::Value>, ApiError> {
     let latest = st.db.bench_latest().map_err(ise)?;
     let machines: Vec<_> = st
@@ -158,12 +159,13 @@ async fn overview(State(st): State<SharedState>) -> Result<Json<serde_json::Valu
     ))
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::IntoParams)]
 struct HistQ {
     mac: Option<String>,
 }
 
 /// GET /api/bench/history?mac= — the newest 200 results (of one machine; mac=server → the server's).
+#[utoipa::path(get, path = "/api/bench/history", tag = "Benchmark", params(HistQ), responses((status = 200, body = Vec<BenchRow>), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn history(
     State(st): State<SharedState>,
     Query(q): Query<HistQ>,
@@ -190,6 +192,7 @@ async fn history(
 }
 
 /// POST /api/bench/server — read test of the image disk, as a background job.
+#[utoipa::path(post, path = "/api/bench/server", tag = "Benchmark", responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn run_server(State(st): State<SharedState>) -> Result<Json<serde_json::Value>, ApiError> {
     crate::images::spawn_job(&st, JOB.into(), "benchmark", |st, _, steps| {
         server_bench(st, steps)
@@ -197,7 +200,7 @@ async fn run_server(State(st): State<SharedState>) -> Result<Json<serde_json::Va
     Ok(ok())
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::ToSchema)]
 struct ReqBody {
     macs: Vec<String>,
     #[serde(default)]
@@ -205,6 +208,7 @@ struct ReqBody {
 }
 
 /// POST /api/bench/request {macs, cancel} — measure these machines' disk + network at their next boot (or not).
+#[utoipa::path(post, path = "/api/bench/request", tag = "Benchmark", request_body = ReqBody, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn request(Json(b): Json<ReqBody>) -> Result<Json<serde_json::Value>, ApiError> {
     let macs = b
         .macs
@@ -241,6 +245,7 @@ async fn sample() -> Sample {
 
 /// GET /api/bench/iscsi/live (SSE) — "iscsi" every second while the Server page is open: read throughput of each
 /// target and each client since the previous sample. Sampling stops when the tab closes (the stream is dropped).
+#[utoipa::path(get, path = "/api/bench/iscsi/live", tag = "Benchmark", responses((status = 200, description = "Server-sent events", body = String, content_type = "text/event-stream")))]
 async fn iscsi_live(
     State(st): State<SharedState>,
 ) -> axum::response::sse::Sse<
@@ -312,13 +317,14 @@ fn rates(st: &SharedState, (a, at): &Sample, (b, bt): &Sample) -> serde_json::Va
 
 // ---------- clients (public) ----------
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::IntoParams)]
 struct MacQ {
     mac: Option<String>,
     size: Option<u64>,
 }
 
 /// GET /api/bench/pending?mac= → "run=1 size=<bytes>" when the admin asked for a measurement, else "run=0".
+#[utoipa::path(get, path = "/api/bench/pending", tag = "Benchmark", params(MacQ), responses((status = 200, body = String, content_type = "text/plain")))]
 async fn pending(
     State(st): State<SharedState>,
     ConnectInfo(peer): ConnectInfo<SocketAddr>,
@@ -335,6 +341,7 @@ static ZEROS: [u8; 1 << 20] = [0; 1 << 20];
 
 /// GET /api/bench/blob?mac=&size= — `size` bytes of zeros for the network figure. Only for a machine with a pending
 /// request (an open endpoint must not hand anyone gigabytes on demand), a few times per request.
+#[utoipa::path(get, path = "/api/bench/blob", tag = "Benchmark", params(MacQ), responses((status = 200, body = Vec<u8>, content_type = "application/octet-stream"), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn blob(
     State(st): State<SharedState>,
     ConnectInfo(peer): ConnectInfo<SocketAddr>,
@@ -373,7 +380,7 @@ async fn blob(
         .into_response()
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::IntoParams)]
 struct ReportQ {
     mac: Option<String>,
     /// MB/s (10^6 bytes) read from the machine's own disk / downloaded from the server.
@@ -385,6 +392,7 @@ struct ReportQ {
 
 /// POST /api/bench/report?mac=&disk=&net=&src= — the results of a requested measurement. Only accepted while the
 /// request is pending (then it is done); the values are bounds-checked.
+#[utoipa::path(post, path = "/api/bench/report", tag = "Benchmark", params(ReportQ), responses((status = 200, description = "Done: the answer has no body")))]
 async fn report(
     State(st): State<SharedState>,
     ConnectInfo(peer): ConnectInfo<SocketAddr>,
@@ -428,6 +436,7 @@ async fn report(
 
 /// POST /api/bench/booted — the desktop is up (Windows: explorer running; Linux: graphical/multi-user target). Boot
 /// time = now − the menu choice, on the server's clock. Once per boot: the boot in flight is consumed.
+#[utoipa::path(post, path = "/api/bench/booted", tag = "Benchmark", responses((status = 200, description = "Done: the answer has no body")))]
 async fn booted(
     State(st): State<SharedState>,
     ConnectInfo(peer): ConnectInfo<SocketAddr>,
@@ -591,6 +600,15 @@ fn rand_read(path: &Path, threads: usize, time: Duration) -> Result<f64, String>
             .sum::<Result<u64, String>>()
     })?;
     Ok(total as f64 / t.elapsed().as_secs_f64())
+}
+
+/// This module's routes for the OpenAPI document (openapi.rs).
+#[derive(utoipa::OpenApi)]
+#[openapi(paths(overview, history, run_server, iscsi_live, request, pending, blob, report, booted))]
+struct Api;
+
+pub(crate) fn openapi() -> utoipa::openapi::OpenApi {
+    <Api as utoipa::OpenApi>::openapi()
 }
 
 #[cfg(test)]

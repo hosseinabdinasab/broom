@@ -91,7 +91,7 @@ pub struct Lease {
 }
 
 /// One benchmark result (bench.rs). mac None = measured on the server.
-#[derive(serde::Serialize, Clone, Debug, PartialEq)]
+#[derive(serde::Serialize, Clone, Debug, PartialEq, utoipa::ToSchema)]
 pub struct BenchRow {
     /// Unix seconds.
     pub at: i64,
