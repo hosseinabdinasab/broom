@@ -49,7 +49,10 @@ pub(crate) fn document() -> utoipa::openapi::OpenApi {
 
 /// The routes each module describes (one entry per module, in the order of the web pages' sidebar).
 fn modules() -> Vec<utoipa::openapi::OpenApi> {
-    vec![crate::disks::openapi()]
+    vec![
+        crate::disks::openapi(),
+        crate::sysmon::openapi(),
+    ]
 }
 
 /// Mark every operation of `item` with who may call it, as the guard decides.

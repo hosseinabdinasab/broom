@@ -82,6 +82,7 @@ pub fn routes() -> axum::Router<SharedState> {
 }
 
 /// GET /api/server/status — is each service up (Server page, Services card).
+#[utoipa::path(get, path = "/api/server/status", tag = "Server", responses((status = 200, body = serde_json::Value)))]
 async fn services(
     axum::extract::State(st): axum::extract::State<SharedState>,
 ) -> axum::Json<serde_json::Value> {
@@ -691,6 +692,15 @@ pub async fn run(st: SharedState) {
         *LATEST.lock() = data.clone();
         let _ = RES.send(data); // Err = no page open
     }
+}
+
+/// This module's routes for the OpenAPI document (openapi.rs).
+#[derive(utoipa::OpenApi)]
+#[openapi(paths(services))]
+struct Api;
+
+pub(crate) fn openapi() -> utoipa::openapi::OpenApi {
+    <Api as utoipa::OpenApi>::openapi()
 }
 
 #[cfg(test)]
