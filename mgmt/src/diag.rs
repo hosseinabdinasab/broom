@@ -333,6 +333,7 @@ pub(crate) fn menu_entry(m: &Machine) -> Option<crate::diskless::MenuEntry> {
 // ---------- the web admin ----------
 
 /// GET /api/diag — the golden, the Linux goldens it can be, and every run (newest first).
+#[utoipa::path(get, path = "/api/diag", tag = "Diagnostics", responses((status = 200, body = serde_json::Value)))]
 async fn list(State(st): State<SharedState>) -> Json<serde_json::Value> {
     let now = crate::now_secs();
     let runs = with(|runs| {
@@ -352,12 +353,13 @@ async fn list(State(st): State<SharedState>) -> Json<serde_json::Value> {
     }))
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::ToSchema)]
 struct GoldenBody {
     name: String,
 }
 
 /// POST /api/diag/golden {name} — the Linux golden the runs boot ("" = none).
+#[utoipa::path(post, path = "/api/diag/golden", tag = "Diagnostics", request_body = GoldenBody, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn set_golden(
     State(st): State<SharedState>,
     Json(b): Json<GoldenBody>,
@@ -377,7 +379,8 @@ async fn set_golden(
     Ok(Json(serde_json::json!({"ok": true})))
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::ToSchema)]
+#[schema(as = DiagStartBody)]
 struct StartBody {
     machine: i64,
     minutes: Option<u32>,
@@ -494,6 +497,7 @@ async fn disks(st: &SharedState) -> Result<(), ApiError> {
 }
 
 /// POST /api/diag/start {machine, minutes, tests, after} — a run for that machine: its next start is the tests.
+#[utoipa::path(post, path = "/api/diag/start", tag = "Diagnostics", request_body = StartBody, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn start(
     State(st): State<SharedState>,
     Json(b): Json<StartBody>,
@@ -519,7 +523,7 @@ async fn start(
     Ok(Json(serde_json::json!({"ok": true, "id": r.id})))
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::ToSchema)]
 struct BatchBody {
     machines: Vec<i64>,
     minutes: Option<u32>,
@@ -530,6 +534,7 @@ struct BatchBody {
 /// POST /api/diag/batch {machines, minutes, tests, after} — a routine check: the same run for several PCs at once.
 /// A PC that is on is skipped (nobody is thrown out of a game); the others get their run and are woken. One that
 /// does not start within BATCH_WAIT_S is let go. Answer: the check's id, who was started, who was skipped and why.
+#[utoipa::path(post, path = "/api/diag/batch", tag = "Diagnostics", request_body = BatchBody, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn batch(
     State(st): State<SharedState>,
     Json(b): Json<BatchBody>,
@@ -621,13 +626,15 @@ async fn batch(
     })))
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::ToSchema)]
+#[schema(as = DiagIdBody)]
 struct IdBody {
     id: String,
 }
 
 /// POST /api/diag/cancel {id} — the run is over: the machine's next start is its normal one. A PC in the tests is
 /// refused at its next event (every few seconds), stops and restarts or turns off, as the run was set.
+#[utoipa::path(post, path = "/api/diag/cancel", tag = "Diagnostics", request_body = IdBody, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn cancel(Json(b): Json<IdBody>) -> Result<Json<serde_json::Value>, ApiError> {
     let now = crate::now_secs();
     with(|runs| {
@@ -644,6 +651,7 @@ async fn cancel(Json(b): Json<IdBody>) -> Result<Json<serde_json::Value>, ApiErr
 }
 
 /// POST /api/diag/delete {id} — a finished run and its report, gone.
+#[utoipa::path(post, path = "/api/diag/delete", tag = "Diagnostics", request_body = IdBody, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn delete(Json(b): Json<IdBody>) -> Result<Json<serde_json::Value>, ApiError> {
     with(|runs| {
         let i = runs
@@ -667,7 +675,7 @@ fn find(id: &str) -> Result<Run, ApiError> {
         .ok_or((StatusCode::NOT_FOUND, "no such run".to_string()))
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::IntoParams)]
 struct RunQuery {
     id: String,
     /// Events from this line on (the page asks for what it does not have yet).
@@ -678,6 +686,7 @@ struct RunQuery {
 const PAGE: usize = 4000;
 
 /// GET /api/diag/run?id=&from= — the run and its events from line `from` on.
+#[utoipa::path(get, path = "/api/diag/run", tag = "Diagnostics", params(RunQuery), responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn run(Query(q): Query<RunQuery>) -> Result<Json<serde_json::Value>, ApiError> {
     let r = find(&q.id)?;
     let from = q.from.unwrap_or(0);
@@ -699,6 +708,7 @@ async fn run(Query(q): Query<RunQuery>) -> Result<Json<serde_json::Value>, ApiEr
 }
 
 /// GET /api/diag/log?id= — the run's events as received (JSON lines), to keep or send on.
+#[utoipa::path(get, path = "/api/diag/log", tag = "Diagnostics", params(RunQuery), responses((status = 200, body = String, content_type = "text/plain"), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn log(Query(q): Query<RunQuery>) -> Result<Response, ApiError> {
     let r = find(&q.id)?;
     let body = tokio::fs::read(dir().join(format!("{}.jsonl", r.id)))
@@ -739,6 +749,7 @@ fn asking(st: &SharedState, peer: &str) -> Result<Machine, ApiError> {
 
 /// GET /api/diag/job (public: the diagnostics golden, at its start) — this machine's run as KEY=value lines, and the
 /// start counted; 204 with none (the golden then just stays up: its maintenance machine, or a boot by hand).
+#[utoipa::path(get, path = "/api/diag/job", tag = "Diagnostics", responses((status = 200, body = String, content_type = "text/plain"), (status = 204, description = "Nothing to send"), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn job(
     State(st): State<SharedState>,
     axum::extract::ConnectInfo(peer): axum::extract::ConnectInfo<std::net::SocketAddr>,
@@ -797,7 +808,7 @@ async fn job(
         .into_response())
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::IntoParams)]
 struct EventQuery {
     run: String,
 }
@@ -805,6 +816,7 @@ struct EventQuery {
 /// POST /api/diag/event?run=<id> (public: the id is the run's secret, and it must come from the run's machine) —
 /// one JSON object a line, appended to the run's file at once with the server's time. `{"t":"done","result":…,
 /// "summary":…}` ends the run; `"at"` names what the PC is doing.
+#[utoipa::path(post, path = "/api/diag/event", tag = "Diagnostics", params(EventQuery), request_body(content = String, content_type = "text/plain"), responses((status = 200, description = "Done: the answer has no body")))]
 async fn event(
     State(st): State<SharedState>,
     axum::extract::ConnectInfo(peer): axum::extract::ConnectInfo<std::net::SocketAddr>,
@@ -907,6 +919,7 @@ async fn event(
 }
 
 /// GET /boot/diag?run=&mac=&ip= (public: iPXE) — the run's machine boots the diagnostics golden, diskless.
+#[utoipa::path(get, path = "/boot/diag", tag = "Diagnostics", params(("run" = Option<String>, Query), ("mac" = Option<String>, Query), ("ip" = Option<String>, Query)), responses((status = 200, body = String, content_type = "text/plain"), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn boot(
     State(st): State<SharedState>,
     axum::extract::ConnectInfo(peer): axum::extract::ConnectInfo<std::net::SocketAddr>,
@@ -950,6 +963,7 @@ async fn boot(
 }
 
 /// GET /broom-diag.py — the agent, as this server has it.
+#[utoipa::path(get, path = "/broom-diag.py", tag = "Diagnostics", responses((status = 200, body = String, content_type = "text/plain"), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn agent() -> impl IntoResponse {
     (
         [(header::CONTENT_TYPE, "text/x-python; charset=utf-8")],
@@ -959,12 +973,22 @@ async fn agent() -> impl IntoResponse {
 
 /// GET /broom-diag.sh — what a Linux golden needs to be the diagnostics golden (run in a maintenance session:
 /// `curl -fsS http://<server>/broom-diag.sh | sudo sh`).
+#[utoipa::path(get, path = "/broom-diag.sh", tag = "Diagnostics", responses((status = 200, body = String, content_type = "text/plain"), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn setup(State(st): State<SharedState>) -> impl IntoResponse {
     (
         [(header::CONTENT_TYPE, "text/x-shellscript; charset=utf-8")],
         crate::assets::text("scripts/broom-diag.sh")
             .replace("__SERVER__", &st.db.get_config("dhcp_server_ip", "")),
     )
+}
+
+/// This module's routes for the OpenAPI document (openapi.rs).
+#[derive(utoipa::OpenApi)]
+#[openapi(paths(list, set_golden, start, batch, cancel, delete, run, log, job, event, boot, agent, setup))]
+struct Api;
+
+pub(crate) fn openapi() -> utoipa::openapi::OpenApi {
+    <Api as utoipa::OpenApi>::openapi()
 }
 
 #[cfg(test)]
