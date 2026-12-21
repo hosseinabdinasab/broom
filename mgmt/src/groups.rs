@@ -106,6 +106,7 @@ fn all(st: &SharedState) -> Vec<String> {
 
 /// GET /api/groups — the groups, and every machine / image / games disk / driver package with its groups (the page
 /// works out each group's connections).
+#[utoipa::path(get, path = "/api/groups", tag = "Groups", responses((status = 200, body = serde_json::Value)))]
 async fn list(State(st): State<SharedState>) -> Json<serde_json::Value> {
     let machines: Vec<_> = st
         .db
@@ -164,7 +165,7 @@ async fn list(State(st): State<SharedState>) -> Json<serde_json::Value> {
     }))
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::ToSchema)]
 struct NewMachinesBody {
     /// "" / null = off.
     #[serde(default)]
@@ -175,6 +176,7 @@ struct NewMachinesBody {
 /// NEW-<end of its MAC>, its current IP as fixed IP) and waits there for an admin to move it to its group; its disks
 /// are never partitioned without asking meanwhile. Empty = off (machines are registered by hand). The group is
 /// created when it is new.
+#[utoipa::path(post, path = "/api/groups/new-machines", tag = "Groups", request_body = NewMachinesBody, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn set_new_machines(
     State(st): State<SharedState>,
     axum::Extension(w): axum::Extension<crate::auth::Who>,
@@ -244,12 +246,14 @@ fn rename_new_machines(st: &SharedState, from: &str, to: Option<&str>) -> Result
     Ok(())
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::ToSchema)]
+#[schema(as = GroupsNameBody)]
 struct NameBody {
     name: String,
 }
 
 /// POST /api/groups/create {name} — a new, empty group.
+#[utoipa::path(post, path = "/api/groups/create", tag = "Groups", request_body = NameBody, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn create(
     State(st): State<SharedState>,
     Json(b): Json<NameBody>,
@@ -362,7 +366,7 @@ fn apply(
     Ok(())
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::ToSchema)]
 struct RenameBody {
     from: String,
     to: String,
@@ -370,6 +374,7 @@ struct RenameBody {
 
 /// POST /api/groups/rename {from, to} — everywhere (machines, images, games disks, drivers). Into an existing group =
 /// the two merged.
+#[utoipa::path(post, path = "/api/groups/rename", tag = "Groups", request_body = RenameBody, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn rename(
     State(st): State<SharedState>,
     Json(b): Json<RenameBody>,
@@ -411,6 +416,7 @@ async fn rename(
 /// POST /api/groups/delete {name} — its machines get no group; it leaves every image / games disk / driver. Refused
 /// while an image or games disk is only for this group (it would go to every machine), and while machines wait in it
 /// when it is the new-machines group.
+#[utoipa::path(post, path = "/api/groups/delete", tag = "Groups", request_body = NameBody, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn delete(
     State(st): State<SharedState>,
     Json(b): Json<NameBody>,
@@ -436,7 +442,8 @@ async fn delete(
     Ok(ok())
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::ToSchema)]
+#[schema(as = GroupsSetBody)]
 struct SetBody {
     name: String,
     /// Machine ids in the group (a machine has one group: one picked here leaves its old one).
@@ -467,6 +474,7 @@ struct SetBody {
 
 /// POST /api/groups/set {name, machines, images, disks, drivers, allow_all} — exactly these are the group's. Images /
 /// games disks for every machine (no group) are left as they are: limit them on their own page.
+#[utoipa::path(post, path = "/api/groups/set", tag = "Groups", request_body = SetBody, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn set(
     State(st): State<SharedState>,
     Json(b): Json<SetBody>,
@@ -558,6 +566,15 @@ async fn sync_games(st: &SharedState) {
     {
         tracing::warn!("iSCSI disks: {e}");
     }
+}
+
+/// This module's routes for the OpenAPI document (openapi.rs).
+#[derive(utoipa::OpenApi)]
+#[openapi(paths(list, create, rename, delete, set, set_new_machines))]
+struct Api;
+
+pub(crate) fn openapi() -> utoipa::openapi::OpenApi {
+    <Api as utoipa::OpenApi>::openapi()
 }
 
 #[cfg(test)]

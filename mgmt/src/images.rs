@@ -64,6 +64,7 @@ fn image_of(st: &SharedState, id: i64) -> Result<crate::db::Image, ApiError> {
 
 /// Image rows + size of the golden being served (image.img): `size` = virtual disk, `used` = bytes on disk (sparse);
 /// `job` = its job status (a page opened while a job runs picks it up from here).
+#[utoipa::path(get, path = "/api/images", tag = "Images", responses((status = 200, body = Vec<serde_json::Value>), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn list(State(st): State<SharedState>) -> Result<Json<Vec<serde_json::Value>>, ApiError> {
     use std::os::unix::fs::MetadataExt;
     let jobs = st.jobs.lock().clone();
@@ -80,7 +81,7 @@ async fn list(State(st): State<SharedState>) -> Result<Json<Vec<serde_json::Valu
     Ok(Json(rows.collect()))
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::ToSchema)]
 struct NewImage {
     name: String,
     os: String,
@@ -100,6 +101,7 @@ pub(crate) fn valid_name(name: &str) -> bool {
             .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
 }
 
+#[utoipa::path(post, path = "/api/images", tag = "Images", request_body = NewImage, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn create(
     State(st): State<SharedState>,
     Json(b): Json<NewImage>,
@@ -135,6 +137,7 @@ async fn create(
 }
 
 /// Delete an image: DB row + folder images/<name>/ + its versions (freed chunks collected).
+#[utoipa::path(post, path = "/api/images/delete", tag = "Images", request_body = IdBody, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn delete(
     State(st): State<SharedState>,
     Json(b): Json<IdBody>,
@@ -179,6 +182,7 @@ async fn delete(
 }
 
 /// Publish an image again (runs publish::run_publish). Used after changing a Linux golden.
+#[utoipa::path(post, path = "/api/images/publish", tag = "Images", request_body = IdBody, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn publish_now(
     State(st): State<SharedState>,
     Json(b): Json<IdBody>,
@@ -187,13 +191,14 @@ async fn publish_now(
     Ok(Json(serde_json::json!({"ok": true, "async": true})))
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::ToSchema)]
 struct BootScriptBody {
     id: i64,
     boot_script: String,
 }
 
 /// Set the iPXE boot snippet of an image (Linux kernel/initrd).
+#[utoipa::path(post, path = "/api/images/boot-script", tag = "Images", request_body = BootScriptBody, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn set_boot_script(
     State(st): State<SharedState>,
     Json(b): Json<BootScriptBody>,
@@ -202,11 +207,13 @@ async fn set_boot_script(
     Ok(crate::api::ok())
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::ToSchema)]
+#[schema(as = ImagesIdBody)]
 struct IdBody {
     id: i64,
 }
 
+#[utoipa::path(post, path = "/api/images/default", tag = "Images", request_body = IdBody, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn set_default(
     State(st): State<SharedState>,
     Json(b): Json<IdBody>,
@@ -216,7 +223,7 @@ async fn set_default(
     Ok(crate::api::ok())
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::ToSchema)]
 struct SnapBody {
     id: i64,
     #[serde(default)]
@@ -224,6 +231,7 @@ struct SnapBody {
 }
 
 /// Save image.img as a new version (versions.rs: a hard link, instant). Background job.
+#[utoipa::path(post, path = "/api/images/snapshot", tag = "Images", request_body = SnapBody, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn snapshot(
     State(st): State<SharedState>,
     Json(b): Json<SnapBody>,
@@ -248,6 +256,7 @@ async fn snapshot(
 
 /// Versions share the data they have in common (dedup.rs): versions saved before that existed, or after a move.
 /// Background job.
+#[utoipa::path(post, path = "/api/images/dedup", tag = "Images", request_body = IdBody, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn dedup(
     State(st): State<SharedState>,
     Json(b): Json<IdBody>,
@@ -259,13 +268,14 @@ async fn dedup(
     Ok(Json(serde_json::json!({"ok": true, "async": true})))
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::ToSchema)]
 struct VersionBody {
     id: i64,
     version: String,
 }
 
 /// Roll an image back to a version, then publish again (clients get it via the new hash). Background job.
+#[utoipa::path(post, path = "/api/images/rollback", tag = "Images", request_body = VersionBody, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn rollback(
     State(st): State<SharedState>,
     Json(b): Json<VersionBody>,
@@ -322,7 +332,7 @@ async fn rollback(
     Ok(Json(serde_json::json!({"ok": true, "async": true})))
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::ToSchema)]
 struct FromVersionBody {
     id: i64,
     version: String,
@@ -331,6 +341,7 @@ struct FromVersionBody {
 
 /// A saved version → a NEW image on the list (same OS + cache mode): its manifest becomes the new image's v1 (chunks
 /// shared, nothing copied), restored to its image.img, then published. Background job on the new image.
+#[utoipa::path(post, path = "/api/images/from-version", tag = "Images", request_body = FromVersionBody, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn from_version(
     State(st): State<SharedState>,
     Json(b): Json<FromVersionBody>,
@@ -385,7 +396,7 @@ async fn from_version(
     ))
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::ToSchema)]
 struct ExportBody {
     id: i64,
     /// None = the current golden (image.img).
@@ -393,6 +404,7 @@ struct ExportBody {
 }
 
 /// Export an image (or one of its versions) as a VMware VM → work/export/<name>/ (export.rs). Background job.
+#[utoipa::path(post, path = "/api/images/export", tag = "Images", request_body = ExportBody, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn export(
     State(st): State<SharedState>,
     Json(b): Json<ExportBody>,
@@ -405,6 +417,7 @@ async fn export(
 }
 
 /// GET /api/images/export-file?id=&f=vmx|vmdk — the exported files; Range supported (a 30 GB download can resume).
+#[utoipa::path(get, path = "/api/images/export-file", tag = "Images", params(("id" = Option<String>, Query), ("f" = Option<String>, Query)), responses((status = 200, body = Vec<u8>, content_type = "application/octet-stream"), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn export_file(
     State(st): State<SharedState>,
     Query(q): Query<HashMap<String, String>>,
@@ -440,6 +453,7 @@ async fn export_file(
 }
 
 /// Versions of an image, newest first. GET /api/images/snapshots?id=<id>
+#[utoipa::path(get, path = "/api/images/snapshots", tag = "Images", params(("id" = Option<String>, Query)), responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn snapshots(
     State(st): State<SharedState>,
     Query(q): Query<HashMap<String, String>>,
@@ -459,6 +473,7 @@ async fn snapshots(
 }
 
 /// Delete a version + free chunks nothing references anymore.
+#[utoipa::path(post, path = "/api/images/version-delete", tag = "Images", request_body = VersionBody, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn version_delete(
     State(st): State<SharedState>,
     Json(b): Json<VersionBody>,
@@ -500,7 +515,7 @@ fn valid_file(f: &str) -> bool {
     !f.is_empty() && f != "." && f != ".." && !f.contains(['/', '\\', '\0'])
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::ToSchema)]
 struct UploadName {
     name: String,
 }
@@ -522,6 +537,7 @@ fn upload_ready(st: &SharedState, name: &str) -> Result<(), ApiError> {
 }
 
 /// POST /api/images/upload-start {name} — fresh upload folder (drops a half-done earlier upload).
+#[utoipa::path(post, path = "/api/images/upload-start", tag = "Images", request_body = UploadName, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn upload_start(
     State(st): State<SharedState>,
     axum::extract::ConnectInfo(peer): axum::extract::ConnectInfo<std::net::SocketAddr>,
@@ -536,7 +552,7 @@ async fn upload_start(
     Ok(crate::api::ok())
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::IntoParams)]
 struct ChunkQuery {
     name: String,
     file: String,
@@ -546,6 +562,7 @@ struct ChunkQuery {
 
 /// PUT /api/images/upload-chunk?name=&file=&offset=&total=  body = up to 16 MB of `file` at `offset`.
 /// Chunks may arrive in any order, in parallel, or twice (retry): each is written at its own offset.
+#[utoipa::path(put, path = "/api/images/upload-chunk", tag = "Images", params(ChunkQuery), request_body(content = Vec<u8>, content_type = "application/octet-stream"), responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn upload_chunk(
     State(st): State<SharedState>,
     axum::extract::ConnectInfo(peer): axum::extract::ConnectInfo<std::net::SocketAddr>,
@@ -631,6 +648,7 @@ pub(crate) async fn write_chunk(
 }
 
 /// POST /api/images/upload-done {name} — convert (→ raw) + publish in the BACKGROUND; the web polls /api/images/job.
+#[utoipa::path(post, path = "/api/images/upload-done", tag = "Images", request_body = UploadName, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn upload_done(
     State(st): State<SharedState>,
     axum::extract::ConnectInfo(peer): axum::extract::ConnectInfo<std::net::SocketAddr>,
@@ -782,6 +800,7 @@ fn name_id(st: &SharedState, name: &str) -> Result<i64, String> {
 
 /// Publish job status of an image. GET /api/images/job?name=<name>
 /// status: "" (none) | "⏳ ..." running | "✓ ..." done | "✗ ..." failed.
+#[utoipa::path(get, path = "/api/images/job", tag = "Images", params(("name" = Option<String>, Query)), responses((status = 200, body = serde_json::Value)))]
 async fn job_status(
     State(st): State<SharedState>,
     Query(q): Query<HashMap<String, String>>,
@@ -791,7 +810,7 @@ async fn job_status(
     Json(serde_json::json!({"status": s}))
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::ToSchema)]
 struct CacheModeBody {
     id: i64,
     mode: String,
@@ -799,6 +818,7 @@ struct CacheModeBody {
 
 /// Set the cache_mode (disk|zram) of an image then republish (changes backing + iSCSI target).
 /// POST /api/images/cache-mode {id, mode}
+#[utoipa::path(post, path = "/api/images/cache-mode", tag = "Images", request_body = CacheModeBody, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn set_cache_mode(
     State(st): State<SharedState>,
     Json(b): Json<CacheModeBody>,
@@ -826,6 +846,7 @@ async fn set_cache_mode(
 }
 
 /// Linux golden prep script (packages for the iSCSI root + SSD overlay), run INSIDE the golden VM. GET /broom-prep
+#[utoipa::path(get, path = "/broom-prep", tag = "Images", responses((status = 200, body = String, content_type = "text/plain"), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn broom_prep(State(st): State<SharedState>) -> impl IntoResponse {
     let ip = st.db.get_config("dhcp_server_ip", "10.0.0.12");
     (
@@ -834,7 +855,7 @@ async fn broom_prep(State(st): State<SharedState>) -> impl IntoResponse {
     )
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::ToSchema)]
 struct OnOff {
     id: i64,
     on: bool,
@@ -844,6 +865,7 @@ struct OnOff {
 /// the peer IP may keep on its SSD: published, using the SSD (Windows always), and for its group. A cached image not
 /// listed, or with another hash (deleted, SSD switched off, republished, no longer for its group), is removed on the
 /// machine. Then "preload name hash os" per such image set to preload: the machine fetches it ahead of use.
+#[utoipa::path(get, path = "/api/cache-list", tag = "Images", responses((status = 200, body = String, content_type = "text/plain"), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn cache_list(
     State(st): State<SharedState>,
     ConnectInfo(peer): ConnectInfo<std::net::SocketAddr>,
@@ -867,7 +889,7 @@ fn cache_lines(images: &[crate::db::Image], grp: Option<&str>) -> String {
     keep.chain(preload).collect()
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::ToSchema)]
 struct GroupsBody {
     id: i64,
     groups: Vec<String>,
@@ -875,6 +897,7 @@ struct GroupsBody {
 
 /// POST /api/images/groups {id, groups} — the machine groups that get it in their boot menu (empty = every machine).
 /// Read at each boot → no republish needed.
+#[utoipa::path(post, path = "/api/images/groups", tag = "Images", request_body = GroupsBody, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn set_groups(
     State(st): State<SharedState>,
     Json(b): Json<GroupsBody>,
@@ -896,6 +919,7 @@ async fn set_groups(
 /// POST /api/images/preload {id, on} — Windows: machines that may boot it fetch it onto their SSD ahead of use (the
 /// stage, while another image boots), so choosing it later needs no download. Linux needs none: it boots over the
 /// network at once and copies itself onto the SSD in the background.
+#[utoipa::path(post, path = "/api/images/preload", tag = "Images", request_body = OnOff, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn set_preload(
     State(st): State<SharedState>,
     Json(b): Json<OnOff>,
@@ -915,6 +939,7 @@ async fn set_preload(
 /// POST /api/images/ssd {id, on} — Linux: cache the golden + keep the session's writes on the machine's SSD (on), or
 /// leave the SSD untouched (off: golden over the network, writes in RAM). Windows boots from a VHDX on the SSD → always
 /// on. Read by /boot/start → no republish needed.
+#[utoipa::path(post, path = "/api/images/ssd", tag = "Images", request_body = OnOff, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn set_use_ssd(
     State(st): State<SharedState>,
     Json(b): Json<OnOff>,
@@ -941,12 +966,48 @@ async fn set_use_ssd(
 /// Script that prepares a Windows golden (tweaks + EFI + unattend + sysprep), run INSIDE the Windows VM or PC.
 /// GET /broom-prep-win  →  irm http://<server>/broom-prep-win | iex. Open on purpose (same command every time): it
 /// carries the guest user + password, readable by anyone on the boot LAN — like the golden itself.
+#[utoipa::path(get, path = "/broom-prep-win", tag = "Images", responses((status = 200, body = String, content_type = "text/plain"), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn broom_prep_win(State(st): State<SharedState>) -> impl IntoResponse {
     tracing::info!("broom-prep-win script handed out");
     (
         [(header::CONTENT_TYPE, "text/plain; charset=utf-8")],
         crate::winstage::prep_script(&*st.db),
     )
+}
+
+/// This module's routes for the OpenAPI document (openapi.rs).
+#[derive(utoipa::OpenApi)]
+#[openapi(paths(
+    list,
+    create,
+    set_default,
+    delete,
+    publish_now,
+    set_boot_script,
+    set_cache_mode,
+    set_use_ssd,
+    set_groups,
+    set_preload,
+    cache_list,
+    job_status,
+    broom_prep,
+    broom_prep_win,
+    upload_start,
+    upload_chunk,
+    upload_done,
+    snapshot,
+    snapshots,
+    rollback,
+    version_delete,
+    dedup,
+    export,
+    from_version,
+    export_file
+))]
+struct Api;
+
+pub(crate) fn openapi() -> utoipa::openapi::OpenApi {
+    <Api as utoipa::OpenApi>::openapi()
 }
 
 #[cfg(test)]

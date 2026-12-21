@@ -133,6 +133,7 @@ const WINDOW_S: u64 = 30 * 60;
 
 /// GET /api/agent-key (public: the Windows stage, every boot) → the key of the machine at the peer, hex, when it has
 /// one waiting (made on its first request, again after Re-issue); 204 when its stage already has it.
+#[utoipa::path(get, path = "/api/agent-key", tag = "Remote", responses((status = 200, body = String, content_type = "text/plain"), (status = 204, description = "Nothing to send"), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn agent_key(
     State(st): State<SharedState>,
     ConnectInfo(peer): ConnectInfo<SocketAddr>,
@@ -170,13 +171,14 @@ async fn agent_key(
     Ok((StatusCode::OK, key))
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::ToSchema)]
 struct MacBody {
     mac: String,
 }
 
 /// POST /api/vnc/rekey {mac} (owner) — a new key for that machine, handed to its stage at its next boot (it lost the
 /// old one: new disk / BROOMWIN wiped; or the old one may have leaked). Until then its agent is refused.
+#[utoipa::path(post, path = "/api/vnc/rekey", tag = "Remote", request_body = MacBody, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn rekey(
     State(st): State<SharedState>,
     Json(b): Json<MacBody>,
@@ -245,6 +247,15 @@ pub(crate) fn check_proof(key: &[u8; 32], ns: &str, reply: &str) -> Option<Strin
 pub(crate) fn signed(s: &[u8; 32], n: u64, json: &str) -> String {
     let tag = hex(&hmac_sha256(s, format!("{n} {json}").as_bytes()));
     format!("{n} {tag} {json}")
+}
+
+/// This module's routes for the OpenAPI document (openapi.rs).
+#[derive(utoipa::OpenApi)]
+#[openapi(paths(agent_key, rekey))]
+struct Api;
+
+pub(crate) fn openapi() -> utoipa::openapi::OpenApi {
+    <Api as utoipa::OpenApi>::openapi()
 }
 
 #[cfg(test)]

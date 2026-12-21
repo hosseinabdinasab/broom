@@ -902,6 +902,7 @@ pub(crate) fn games_lines(games: &[GamesDisk]) -> String {
 // ---------- web ----------
 
 /// GET /api/vm → {session, goldens: [Windows goldens], games: [disks], cpus, mem_mb, problem}
+#[utoipa::path(get, path = "/api/vm", tag = "Maintenance VM", responses((status = 200, body = serde_json::Value)))]
 async fn status(State(st): State<SharedState>) -> Json<serde_json::Value> {
     let (games_st, problem) = tokio::task::spawn_blocking(|| {
         (
@@ -951,7 +952,8 @@ pub(crate) fn needed_for(keep: bool) -> &'static [crate::auth::Perm] {
     }
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::ToSchema)]
+#[schema(as = VmStartBody)]
 struct StartBody {
     golden: String,
     #[serde(default)]
@@ -963,6 +965,7 @@ struct StartBody {
 
 /// POST /api/vm/start {golden, games: [names], keep} — keep = false (games disks only): the Vm permission; keep =
 /// true: Maintain.
+#[utoipa::path(post, path = "/api/vm/start", tag = "Maintenance VM", request_body = StartBody, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn start(
     State(st): State<SharedState>,
     axum::Extension(w): axum::Extension<Who>,
@@ -982,13 +985,14 @@ async fn start(
     Ok(Json(serde_json::json!({"ok": true, "session": s.public()})))
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::ToSchema)]
 struct SizeBody {
     cpus: u32,
     mem_gb: u32,
 }
 
 /// POST /api/vm/size {cpus, mem_gb} (owner) — the VM's CPU threads and memory from its next start.
+#[utoipa::path(post, path = "/api/vm/size", tag = "Maintenance VM", request_body = SizeBody, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn set_size(
     State(st): State<SharedState>,
     Json(b): Json<SizeBody>,
@@ -1018,7 +1022,7 @@ async fn set_size(
     Ok(Json(serde_json::json!({"ok": true})))
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::ToSchema)]
 struct StopBody {
     /// Pull the plug instead of pressing the power button.
     #[serde(default)]
@@ -1027,6 +1031,7 @@ struct StopBody {
 
 /// POST /api/vm/stop {force} — the power button (Windows shuts down), or force: turned off at once. A VM that keeps
 /// Windows changes is stopped only by an account that could have started it.
+#[utoipa::path(post, path = "/api/vm/stop", tag = "Maintenance VM", request_body = StopBody, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn stop(
     State(st): State<SharedState>,
     axum::Extension(w): axum::Extension<Who>,
@@ -1070,6 +1075,7 @@ async fn stop(
 
 /// GET /api/vm/console (WebSocket; the Vm permission, Maintain for a VM that keeps Windows changes) — the VM's screen: RFB bytes both ways between noVNC and QEMU's VNC
 /// socket. The session is checked again every 30 s.
+#[utoipa::path(get, path = "/api/vm/console", tag = "Maintenance VM", responses((status = 101, description = "Switching Protocols: a WebSocket")))]
 async fn console(
     ws: WebSocketUpgrade,
     State(st): State<SharedState>,
@@ -1174,6 +1180,15 @@ async fn novnc(UrlPath(path): UrlPath<String>) -> Response {
         crate::assets::bytes(&name),
     )
         .into_response()
+}
+
+/// This module's routes for the OpenAPI document (openapi.rs).
+#[derive(utoipa::OpenApi)]
+#[openapi(paths(status, start, stop, set_size, console))]
+struct Api;
+
+pub(crate) fn openapi() -> utoipa::openapi::OpenApi {
+    <Api as utoipa::OpenApi>::openapi()
 }
 
 #[cfg(test)]

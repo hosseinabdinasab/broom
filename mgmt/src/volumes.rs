@@ -682,6 +682,7 @@ fn move_blocking(st: &SharedState, kind: &str, name: &str, to: Option<&str>) -> 
 
 /// GET /api/volumes[?disks=1] — broom's volumes (with what is on them) and the home folder; with disks=1 also the
 /// server's disks (Server page: SMART of each, a read of each disk's first sectors).
+#[utoipa::path(get, path = "/api/volumes", tag = "Server disks", params(("disks" = Option<String>, Query)), responses((status = 200, body = serde_json::Value)))]
 async fn list(
     State(st): State<SharedState>,
     axum::extract::Query(q): axum::extract::Query<HashMap<String, String>>,
@@ -733,7 +734,7 @@ async fn list(
     }))
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::ToSchema)]
 struct FormatReq {
     disk: String,
     /// The disk's name typed again.
@@ -741,6 +742,7 @@ struct FormatReq {
 }
 
 /// POST /api/volumes/format {disk, confirm} — ERASE a free disk and make it a broom disk.
+#[utoipa::path(post, path = "/api/volumes/format", tag = "Server disks", request_body = FormatReq, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn format_disk(
     State(st): State<SharedState>,
     Json(b): Json<FormatReq>,
@@ -757,12 +759,13 @@ async fn format_disk(
     ))
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::ToSchema)]
 struct FolderReq {
     path: String,
 }
 
 /// POST /api/volumes/folder {path} — a folder the admin mounted (LVM, RAID, NFS…) used as a broom disk.
+#[utoipa::path(post, path = "/api/volumes/folder", tag = "Server disks", request_body = FolderReq, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn add_folder(
     State(st): State<SharedState>,
     Json(b): Json<FolderReq>,
@@ -810,13 +813,15 @@ async fn add_folder(
     Ok(ok())
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::ToSchema)]
+#[schema(as = VolumesIdReq)]
 struct IdReq {
     id: String,
 }
 
 /// POST /api/volumes/remove {id} — no longer a broom disk (only when nothing is on it): unmounted if broom mounted
 /// it. Its files stay on it.
+#[utoipa::path(post, path = "/api/volumes/remove", tag = "Server disks", request_body = IdReq, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn remove(
     State(st): State<SharedState>,
     Json(b): Json<IdReq>,
@@ -865,7 +870,7 @@ async fn remove(
     Ok(ok())
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::ToSchema)]
 struct MoveReq {
     /// "image" | "games".
     kind: String,
@@ -876,6 +881,7 @@ struct MoveReq {
 
 /// POST /api/volumes/move {kind, name, to} — a job (status as job `move:<kind>:<name>`). Refused while clients use
 /// it: a Linux image someone booted, a games disk with sessions or an update not saved.
+#[utoipa::path(post, path = "/api/volumes/move", tag = "Server disks", request_body = MoveReq, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn move_item(
     State(st): State<SharedState>,
     Json(b): Json<MoveReq>,
@@ -941,6 +947,15 @@ async fn move_item(
         r.map(|()| format!("moved to {}", to.as_deref().unwrap_or("home")))
     })?;
     Ok(ok())
+}
+
+/// This module's routes for the OpenAPI document (openapi.rs).
+#[derive(utoipa::OpenApi)]
+#[openapi(paths(list, format_disk, add_folder, remove, move_item))]
+struct Api;
+
+pub(crate) fn openapi() -> utoipa::openapi::OpenApi {
+    <Api as utoipa::OpenApi>::openapi()
 }
 
 #[cfg(test)]

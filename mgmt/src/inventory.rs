@@ -76,12 +76,13 @@ pub fn modes(st: &SharedState, mac: &str) -> Vec<(u64, u64, u64)> {
     out
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::IntoParams)]
 struct IdQuery {
     id: i64,
 }
 
 /// GET /api/machines/inventory?id= → {machine, inventory (null = none yet)}.
+#[utoipa::path(get, path = "/api/machines/inventory", tag = "Machines", params(IdQuery), responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn one(
     State(st): State<SharedState>,
     Query(q): Query<IdQuery>,
@@ -102,6 +103,7 @@ async fn one(
 /// GET /api/machines/modes → {modes: {"<machine id>": ["1920x1080@165", …]}} — what each machine's monitors offer,
 /// largest first; a machine whose agent sent no hardware list yet is left out. The Display lists of the Machines page
 /// are filled from it, so a mode is picked, not typed.
+#[utoipa::path(get, path = "/api/machines/modes", tag = "Machines", responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn all_modes(State(st): State<SharedState>) -> Result<Json<serde_json::Value>, ApiError> {
     let mut out = serde_json::Map::new();
     for m in st.db.machines().map_err(ise)? {
@@ -231,6 +233,7 @@ pub(crate) fn row(name: &str, mac: &str, grp: &str, v: Option<&serde_json::Value
 pub(crate) const CSV_HEADER: &str = "hostname,mac,group,maker_model,board,bios,cpu,ram,ram_sticks,gpus,drives,nics,monitors,displays,windows,reported_unix";
 
 /// GET /api/machines/inventory.csv — one row per registered machine.
+#[utoipa::path(get, path = "/api/machines/inventory.csv", tag = "Machines", responses((status = 200, body = String, content_type = "text/plain"), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn csv(State(st): State<SharedState>) -> Result<impl IntoResponse, ApiError> {
     let ms = st.db.machines().map_err(ise)?;
     let mut out = String::from(CSV_HEADER);
@@ -255,6 +258,15 @@ async fn csv(State(st): State<SharedState>) -> Result<impl IntoResponse, ApiErro
         ],
         out,
     ))
+}
+
+/// This module's routes for the OpenAPI document (openapi.rs).
+#[derive(utoipa::OpenApi)]
+#[openapi(paths(one, all_modes, csv))]
+struct Api;
+
+pub(crate) fn openapi() -> utoipa::openapi::OpenApi {
+    <Api as utoipa::OpenApi>::openapi()
 }
 
 #[cfg(test)]

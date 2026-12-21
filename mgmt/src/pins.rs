@@ -213,6 +213,7 @@ pub(crate) fn held_note(pins: &BTreeMap<String, u64>, newest: u64) -> String {
 
 /// GET /api/versions → {min_free_pct, goldens: [...], games: [...]}: each with its kept versions (size, saved, in use),
 /// newest, groups and pins, and its drive's free space.
+#[utoipa::path(get, path = "/api/versions", tag = "Versions", responses((status = 200, body = serde_json::Value)))]
 async fn status(State(st): State<SharedState>) -> Json<serde_json::Value> {
     let (dl, gs) = tokio::task::spawn_blocking(|| {
         (
@@ -263,7 +264,7 @@ async fn status(State(st): State<SharedState>) -> Json<serde_json::Value> {
     }))
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::ToSchema)]
 struct PinBody {
     /// "golden" | "games"
     kind: String,
@@ -275,6 +276,7 @@ struct PinBody {
 }
 
 /// POST /api/versions/pin {kind, name, group, ver} — hold a group on a version (ver null = the newest).
+#[utoipa::path(post, path = "/api/versions/pin", tag = "Versions", request_body = PinBody, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn pin(
     State(st): State<SharedState>,
     axum::Extension(w): axum::Extension<crate::auth::Who>,
@@ -296,13 +298,14 @@ fn kind(k: &str) -> Result<bool, ApiError> {
     }
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::ToSchema)]
 struct DropBody {
     kind: String,
     name: String,
 }
 
 /// POST /api/versions/drop-oldest {kind, name} (owner) — drop its oldest kept version now (not one in use or held).
+#[utoipa::path(post, path = "/api/versions/drop-oldest", tag = "Versions", request_body = DropBody, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn drop_oldest(
     State(st): State<SharedState>,
     Json(b): Json<DropBody>,
@@ -329,7 +332,7 @@ async fn drop_oldest(
     ))
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::ToSchema)]
 struct KeepFreeBody {
     /// Keep saved versions until space runs short (else: merged away once unused).
     #[serde(default)]
@@ -340,6 +343,7 @@ struct KeepFreeBody {
 
 /// POST /api/versions/keep-free {keep, pct} (owner) — keep saved versions or not; kept ones go once a drive has less
 /// than pct % free (1-90).
+#[utoipa::path(post, path = "/api/versions/keep-free", tag = "Versions", request_body = KeepFreeBody, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn keep_free(
     State(st): State<SharedState>,
     Json(b): Json<KeepFreeBody>,
@@ -374,6 +378,15 @@ async fn keep_free(
         }
     );
     Ok(Json(serde_json::json!({"ok": true})))
+}
+
+/// This module's routes for the OpenAPI document (openapi.rs).
+#[derive(utoipa::OpenApi)]
+#[openapi(paths(status, pin, drop_oldest, keep_free))]
+struct Api;
+
+pub(crate) fn openapi() -> utoipa::openapi::OpenApi {
+    <Api as utoipa::OpenApi>::openapi()
 }
 
 #[cfg(test)]

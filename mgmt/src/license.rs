@@ -73,6 +73,7 @@ static BOOTED_SEEN: std::sync::LazyLock<
 /// POST /api/booted — Windows (BroomBootOrder task) reports each boot. No PXE boot of that machine just before →
 /// it started Windows from the SSD without the stage (cable out, server down, boot order changed): the session was
 /// NOT reset → warning in the log + flag on the Machines page until its next PXE boot.
+#[utoipa::path(post, path = "/api/booted", tag = "Windows", responses((status = 200, description = "Done: the answer has no body")))]
 async fn booted(
     State(st): State<SharedState>,
     ConnectInfo(peer): ConnectInfo<SocketAddr>,
@@ -107,7 +108,7 @@ async fn booted(
 static SSD_SEEN: std::sync::LazyLock<parking_lot::Mutex<std::collections::HashMap<String, u64>>> =
     std::sync::LazyLock::new(Default::default);
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::IntoParams)]
 struct SsdLow {
     /// Bytes still free on BROOMWIN.
     free: u64,
@@ -116,6 +117,7 @@ struct SsdLow {
 /// POST /api/ssd-low?free=<bytes> — Windows (broom-watch.ps1): the SSD is running out of room during this session
 /// (the guest's writes fill it; past the reboot threshold the machine restarts itself before Windows would crash).
 /// Flagged on the Machines page until its next PXE boot.
+#[utoipa::path(post, path = "/api/ssd-low", tag = "Windows", params(SsdLow), responses((status = 200, description = "Done: the answer has no body")))]
 async fn ssd_low(
     State(st): State<SharedState>,
     ConnectInfo(peer): ConnectInfo<SocketAddr>,
@@ -183,13 +185,14 @@ pub(crate) fn arp_mac(ip: &str) -> Option<String> {
     None
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::ToSchema)]
 struct LicenseBody {
     id: i64,
     key: String,
 }
 
 /// POST /api/machines/license {id, key} — set (armed: fetched once at the next base build) or remove (empty key).
+#[utoipa::path(post, path = "/api/machines/license", tag = "Windows", request_body = LicenseBody, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn set_license(
     State(st): State<SharedState>,
     Json(b): Json<LicenseBody>,
@@ -213,12 +216,14 @@ async fn set_license(
     Ok(ok())
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::ToSchema)]
+#[schema(as = LicenseIdBody)]
 struct IdBody {
     id: i64,
 }
 
 /// POST /api/machines/license/rearm {id} — allow the stored key to be fetched once more (base rebuilt next boot).
+#[utoipa::path(post, path = "/api/machines/license/rearm", tag = "Windows", request_body = IdBody, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn rearm_license(
     State(st): State<SharedState>,
     Json(b): Json<IdBody>,
@@ -234,6 +239,7 @@ async fn rearm_license(
 
 /// POST /api/license (Windows, broom-done.ps1) → the key of the machine at the peer IP, once, shortly after its PXE
 /// boot. 403 otherwise.
+#[utoipa::path(post, path = "/api/license", tag = "Windows", responses((status = 200, body = String, content_type = "text/plain"), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn license(
     State(st): State<SharedState>,
     ConnectInfo(peer): ConnectInfo<SocketAddr>,
@@ -274,6 +280,7 @@ async fn license(
 }
 
 /// POST /api/license/result (body = slmgr output) — only from the IP of a machine whose key was just sent.
+#[utoipa::path(post, path = "/api/license/result", tag = "Windows", request_body(content = String, content_type = "text/plain"), responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn license_result(
     State(st): State<SharedState>,
     ConnectInfo(peer): ConnectInfo<SocketAddr>,
@@ -302,6 +309,15 @@ async fn license_result(
     st.db.set_license_result(m.id, &text).map_err(ise)?;
     tracing::info!("license result from {} - ip {ip}: {text}", who(m));
     Ok(ok())
+}
+
+/// This module's routes for the OpenAPI document (openapi.rs).
+#[derive(utoipa::OpenApi)]
+#[openapi(paths(set_license, rearm_license, license, license_result, booted, ssd_low))]
+struct Api;
+
+pub(crate) fn openapi() -> utoipa::openapi::OpenApi {
+    <Api as utoipa::OpenApi>::openapi()
 }
 
 #[cfg(test)]

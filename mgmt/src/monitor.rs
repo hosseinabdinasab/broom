@@ -29,7 +29,7 @@ pub(crate) fn booting(st: &SharedState, mac: &str) -> bool {
         .is_some_and(|t| crate::now_secs().saturating_sub(*t) <= BOOTING_S)
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, utoipa::ToSchema)]
 struct MachineStatus {
     mac: String,
     ip: Option<String>,
@@ -73,6 +73,7 @@ struct MachineStatus {
 }
 
 /// Machines = registered (machines table) + discovered via DHCP (leases table, dhcp.rs) or a PXE boot (pxe_ip).
+#[utoipa::path(get, path = "/api/status", tag = "Machines", responses((status = 200, body = Vec<MachineStatus>)))]
 async fn status(State(st): State<SharedState>) -> Json<Vec<MachineStatus>> {
     // (ip, hostname, registered) by mac.
     let mut map: HashMap<String, (Option<String>, Option<String>, bool)> = HashMap::new();
@@ -283,11 +284,12 @@ fn icmp_checksum(b: &[u8]) -> u16 {
     !(s as u16)
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::ToSchema)]
 struct WakeBody {
     mac: String,
 }
 
+#[utoipa::path(post, path = "/api/wake", tag = "Machines", request_body = WakeBody, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn wake(
     State(st): State<SharedState>,
     Json(b): Json<WakeBody>,
@@ -295,6 +297,15 @@ async fn wake(
     wol::wake(&*st.db, &b.mac).map_err(|e| (StatusCode::BAD_REQUEST, e.to_string()))?;
     tracing::info!(mac = %b.mac, "wake-on-LAN sent");
     Ok(crate::api::ok())
+}
+
+/// This module's routes for the OpenAPI document (openapi.rs).
+#[derive(utoipa::OpenApi)]
+#[openapi(paths(status, wake))]
+struct Api;
+
+pub(crate) fn openapi() -> utoipa::openapi::OpenApi {
+    <Api as utoipa::OpenApi>::openapi()
 }
 
 #[cfg(test)]

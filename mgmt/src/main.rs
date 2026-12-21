@@ -4,6 +4,7 @@
 mod activity;
 mod agentauth;
 mod api;
+mod apidocs;
 mod archive;
 mod assets;
 mod auth;
@@ -24,6 +25,15 @@ mod dns;
 mod dnsrec;
 mod drivers;
 mod export;
+/// This module's routes for the OpenAPI document (openapi.rs).
+#[derive(utoipa::OpenApi)]
+#[openapi(paths(events, capture_bin))]
+struct Api;
+
+pub(crate) fn api_doc() -> utoipa::openapi::OpenApi {
+    <Api as utoipa::OpenApi>::openapi()
+}
+
 #[cfg(test)]
 #[path = "../tests/unit/fuzz.rs"]
 mod fuzz;
@@ -47,6 +57,7 @@ mod monitor;
 mod notices;
 mod ntfsread;
 mod onboard;
+mod openapi;
 mod overlay;
 mod pins;
 mod pkgmgr;
@@ -231,6 +242,7 @@ async fn net_confirm() -> Html<&'static str> {
 
 /// GET /broom-capture — this very binary: the stage runs it as `bootrom-mgmt capture` (boot menu [C], capture.rs), so
 /// the tool is always this server's version. Only a static (musl) build runs inside the stage.
+#[utoipa::path(get, path = "/broom-capture", tag = "Server", responses((status = 200, body = Vec<u8>, content_type = "application/octet-stream")))]
 async fn capture_bin() -> axum::response::Response {
     use axum::response::IntoResponse;
     if !cfg!(target_env = "musl") {
@@ -258,6 +270,7 @@ async fn capture_bin() -> axum::response::Response {
 /// counts every event as "server up" and marks it offline on a connection error or when events stop arriving
 /// ("res" alone comes every 2 s, so pings are rare); "job" {name,status} on every
 /// image job change (publish / snapshot / rollback steps) — replaces polling /api/images/job.
+#[utoipa::path(get, path = "/api/events", tag = "Server", responses((status = 200, description = "Server-sent events", body = String, content_type = "text/event-stream")))]
 async fn events(
     axum::extract::State(st): axum::extract::State<SharedState>,
     headers: axum::http::HeaderMap,
@@ -689,6 +702,8 @@ async fn main() {
         .merge(hostnet::routes()) // this server's own static IP (Network page)
         .merge(tls::routes()) // HTTPS certificate (System page)
         .merge(users::routes()) // accounts (owners)
+        .merge(openapi::routes()) // the API as an OpenAPI document
+        .merge(apidocs::routes()) // the same, as a page (Swagger UI)
         // Serve boot assets over HTTP (kernel/initrd much faster than TFTP).
         // /tftp/... -> <home>/tftp/... (e.g. http://SERVER/tftp/broom-stage/vmlinuz); a Windows golden set to RAM
         // from its RAM copy.

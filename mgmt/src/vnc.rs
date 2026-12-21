@@ -183,7 +183,7 @@ pub fn count() -> usize {
     AGENTS.lock().len()
 }
 
-#[derive(serde::Serialize)]
+#[derive(serde::Serialize, utoipa::ToSchema)]
 struct AgentInfo {
     host: String,
     grp: Option<String>,
@@ -192,6 +192,7 @@ struct AgentInfo {
 }
 
 /// GET /api/vnc/agents — the machines with an agent connected, by hostname.
+#[utoipa::path(get, path = "/api/vnc/agents", tag = "Remote", responses((status = 200, body = Vec<AgentInfo>)))]
 async fn agents() -> Json<Vec<AgentInfo>> {
     let mut v: Vec<AgentInfo> = AGENTS
         .lock()
@@ -207,6 +208,7 @@ async fn agents() -> Json<Vec<AgentInfo>> {
 }
 
 /// GET /api/vnc/agent (public, WebSocket) — a machine's agent. Only a registered machine (by its IP).
+#[utoipa::path(get, path = "/api/vnc/agent", tag = "Remote", responses((status = 101, description = "Switching Protocols: a WebSocket")))]
 async fn agent(
     ws: WebSocketUpgrade,
     State(st): State<SharedState>,
@@ -319,7 +321,7 @@ async fn run_agent(
     tracing::info!("remote: agent of {host} disconnected");
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::IntoParams)]
 struct ViewQuery {
     host: String,
     /// JPEG quality 20–95 (default 60).
@@ -347,6 +349,7 @@ pub(crate) fn same_origin(h: &HeaderMap) -> bool {
 }
 
 /// GET /api/vnc/view?host=<hostname>&q= (admin, WebSocket) — watch and control that machine.
+#[utoipa::path(get, path = "/api/vnc/view", tag = "Remote", params(ViewQuery), responses((status = 101, description = "Switching Protocols: a WebSocket")))]
 async fn view(
     ws: WebSocketUpgrade,
     State(st): State<SharedState>,
@@ -507,6 +510,15 @@ async fn run_view(ws: WebSocket, v: ViewSession, gone: impl std::future::Future<
     if !thumb {
         tracing::info!("remote: {host} closed");
     }
+}
+
+/// This module's routes for the OpenAPI document (openapi.rs).
+#[derive(utoipa::OpenApi)]
+#[openapi(paths(agent, view, agents))]
+struct Api;
+
+pub(crate) fn openapi() -> utoipa::openapi::OpenApi {
+    <Api as utoipa::OpenApi>::openapi()
 }
 
 #[cfg(test)]

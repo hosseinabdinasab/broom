@@ -40,6 +40,7 @@ pub fn routes() -> Router<SharedState> {
 }
 
 /// GET /api/config/tls/cert.pem — the certificate in use, to install on the staff PCs.
+#[utoipa::path(get, path = "/api/config/tls/cert.pem", tag = "System", responses((status = 200, body = String, content_type = "text/plain"), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn download() -> Result<impl IntoResponse, ApiError> {
     let pem = tokio::task::spawn_blocking(|| std::fs::read_to_string(files().0))
         .await
@@ -611,6 +612,7 @@ pub async fn http_side(State(st): State<SharedState>, req: Request<Body>, next: 
 pub static HTTPS_PORT: std::sync::atomic::AtomicU16 = std::sync::atomic::AtomicU16::new(443);
 
 /// GET /api/config/tls — {https, listening, kind, names, sha256, since}.
+#[utoipa::path(get, path = "/api/config/tls", tag = "System", responses((status = 200, body = serde_json::Value)))]
 async fn status(State(st): State<SharedState>) -> Json<serde_json::Value> {
     let m = meta(&st);
     Json(serde_json::json!({
@@ -624,6 +626,7 @@ async fn status(State(st): State<SharedState>) -> Json<serde_json::Value> {
 /// GET /api/tls/port (public, plain HTTP) — for the capture tool: where HTTPS listens (0 = the admin is on plain
 /// HTTP). Only a hint, and nothing to trust: no certificate is handed out over plain HTTP — the tool reads it from
 /// the TLS handshake and the admin confirms its fingerprint (`fingerprint`, capture.rs).
+#[utoipa::path(get, path = "/api/tls/port", tag = "System", responses((status = 200, body = serde_json::Value)))]
 async fn for_tools(State(st): State<SharedState>) -> Json<serde_json::Value> {
     let on = LISTENING.load(Ordering::Relaxed) && enabled(&st);
     Json(serde_json::json!({
@@ -743,7 +746,8 @@ pub(crate) fn pinned_client(pin: Option<[u8; 32]>) -> (Arc<rustls::ClientConfig>
     (Arc::new(cfg), seen)
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::ToSchema)]
+#[schema(as = TlsSetBody)]
 struct SetBody {
     /// Admin pages on HTTPS only (true) or on plain HTTP too.
     #[serde(default)]
@@ -759,6 +763,7 @@ struct SetBody {
 }
 
 /// POST /api/config/tls {https?} | {cert, key} | {self_signed: true} (owner).
+#[utoipa::path(post, path = "/api/config/tls", tag = "System", request_body = SetBody, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn set(
     State(st): State<SharedState>,
     Json(b): Json<SetBody>,
@@ -804,6 +809,15 @@ async fn set(
         tracing::warn!("https: new self-signed certificate in use");
     }
     Ok(status(State(st)).await)
+}
+
+/// This module's routes for the OpenAPI document (openapi.rs).
+#[derive(utoipa::OpenApi)]
+#[openapi(paths(status, set, for_tools, download))]
+struct Api;
+
+pub(crate) fn openapi() -> utoipa::openapi::OpenApi {
+    <Api as utoipa::OpenApi>::openapi()
 }
 
 #[cfg(test)]

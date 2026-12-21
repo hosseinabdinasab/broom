@@ -12,7 +12,8 @@ use serde::{Deserialize, Serialize};
 /// A reading older than this is hidden (the agent sends one about every 15 s).
 const STALE: u64 = 60;
 
-#[derive(Serialize, Deserialize, Clone, Debug)]
+#[derive(Serialize, Deserialize, Clone, Debug, utoipa::ToSchema)]
+#[schema(as = MetricsDisk)]
 pub struct Disk {
     pub name: String,
     /// "Healthy" / "Warning" / "Unhealthy" (Windows HealthStatus).
@@ -31,7 +32,7 @@ pub struct Disk {
     pub predict_fail: bool,
 }
 
-#[derive(Serialize, Deserialize, Clone, Debug)]
+#[derive(Serialize, Deserialize, Clone, Debug, utoipa::ToSchema)]
 pub struct Metrics {
     pub cpu: u8,
     pub ram: u8,

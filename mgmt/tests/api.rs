@@ -53,6 +53,38 @@ fn api_contract() {
         assert_eq!(anon.get("/boot.ipxe").status, 200);
         let nav = anon.request("GET", "/machines", &[("Accept", "text/html")], b"");
         assert_eq!((nav.status, nav.header("location")), (303, Some("/login")));
+
+        // The API: its OpenAPI document and the Swagger UI page over it — for a signed-in account, like every page.
+        assert_eq!(anon.get("/api/openapi.json").status, 401);
+        let doc = h.get("/api/openapi.json");
+        assert_eq!(doc.status, 200);
+        let doc = doc.json();
+        assert!(doc["paths"]["/api/status"]["get"].is_object());
+        assert_eq!(
+            doc["paths"]["/boot.ipxe"]["get"]["x-broom-access"],
+            "public"
+        );
+        assert_eq!(doc["paths"]["/api/users"]["get"]["x-broom-access"], "owner");
+        let nav = anon.request("GET", "/api-docs", &[("Accept", "text/html")], b"");
+        assert_eq!((nav.status, nav.header("location")), (303, Some("/login")));
+        let page = h.get("/api-docs");
+        assert_eq!(page.status, 200);
+        assert!(page.text().contains("/api-docs/swagger-ui-bundle.js"));
+        for (f, ctype) in [
+            ("swagger-ui.css", "text/css"),
+            ("swagger-ui-bundle.js", "text/javascript"),
+            ("init.js", "text/javascript"),
+        ] {
+            let r = h.get(&format!("/api-docs/{f}"));
+            assert_eq!(r.status, 200, "{f}");
+            assert!(
+                r.header("content-type")
+                    .is_some_and(|c| c.starts_with(ctype)),
+                "{f}"
+            );
+            assert!(!r.body.is_empty(), "{f}");
+        }
+        assert_eq!(h.get("/api-docs/nope.js").status, 404);
         let forged = Http {
             cookie: Some("broom_session=99999999999.00ff".into()),
             ..Http::new()

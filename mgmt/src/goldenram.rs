@@ -300,6 +300,7 @@ pub fn sent() -> HashMap<IpAddr, u64> {
 }
 
 /// GET /api/golden-slot (public: the Windows stage, before it downloads a golden) → "go" or "wait <place> <of>".
+#[utoipa::path(get, path = "/api/golden-slot", tag = "Boot", responses((status = 200, body = String, content_type = "text/plain")))]
 pub async fn slot(
     State(st): State<SharedState>,
     ConnectInfo(peer): ConnectInfo<SocketAddr>,
@@ -374,6 +375,7 @@ fn queue_full() -> Response {
 }
 
 /// GET /tftp/broom-win/{name}/golden.vhdx — the served golden (RAM copy or made from image.img).
+#[utoipa::path(get, path = "/tftp/broom-win/{name}/golden.vhdx", tag = "Boot", params(("name" = String, Path)), responses((status = 200, body = Vec<u8>, content_type = "application/octet-stream"), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 pub async fn get(
     Path(name): Path<String>,
     ConnectInfo(peer): ConnectInfo<SocketAddr>,
@@ -451,6 +453,15 @@ fn serve(img: Arc<Golden>, headers: &HeaderMap, ip: IpAddr) -> Response {
         );
     }
     r
+}
+
+/// This module's routes for the OpenAPI document (openapi.rs).
+#[derive(utoipa::OpenApi)]
+#[openapi(paths(get, slot))]
+struct Api;
+
+pub(crate) fn openapi() -> utoipa::openapi::OpenApi {
+    <Api as utoipa::OpenApi>::openapi()
 }
 
 #[cfg(test)]

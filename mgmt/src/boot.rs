@@ -86,6 +86,7 @@ fn bios_drive(s: &str) -> Option<u8> {
 /// POST /api/boot/local?mac=&drive=0x80 — the Windows stage on a legacy BIOS machine is done: its next PXE boot goes
 /// to that disk. Taken only from the address the machine's menu choice came from (pxe_ip, /boot/start): another host
 /// on the LAN cannot make a machine skip its reset.
+#[utoipa::path(post, path = "/api/boot/local", tag = "Boot", params(("mac" = Option<String>, Query), ("drive" = Option<String>, Query)), responses((status = 200, description = "Done: the answer has no body")))]
 pub async fn local(
     State(st): State<SharedState>,
     axum::extract::ConnectInfo(peer): axum::extract::ConnectInfo<std::net::SocketAddr>,
@@ -116,6 +117,7 @@ fn take_local(mac: &str) -> Option<u8> {
     l.remove(mac).map(|(d, _)| d)
 }
 
+#[utoipa::path(get, path = "/boot.ipxe", tag = "Boot", params(("mac" = Option<String>, Query), ("ip" = Option<String>, Query)), responses((status = 200, body = String, content_type = "text/plain"), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 pub async fn render(
     State(st): State<SharedState>,
     axum::extract::ConnectInfo(peer): axum::extract::ConnectInfo<std::net::SocketAddr>,
@@ -614,6 +616,7 @@ fn menu_images(images: Vec<crate::db::Image>, m: Option<&Machine>) -> Vec<MenuIm
 }
 
 /// A menu choice: log the boot + hand over the image's boot script.
+#[utoipa::path(get, path = "/boot/start", tag = "Boot", params(("image" = Option<String>, Query), ("mac" = Option<String>, Query), ("ip" = Option<String>, Query)), responses((status = 200, body = String, content_type = "text/plain"), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 pub async fn start(
     State(st): State<SharedState>,
     axum::extract::ConnectInfo(peer): axum::extract::ConnectInfo<std::net::SocketAddr>,
@@ -718,6 +721,7 @@ pub async fn start(
 /// Menu [C]: this machine's disk to the server as an image's golden, or an image onto it. The Windows stage kernel
 /// boots with broom.capture=1: it only brings the network up and runs `bootrom-mgmt capture` (capture.rs), fetched
 /// from /broom-capture, which asks for an owner account on screen.
+#[utoipa::path(get, path = "/boot/capture", tag = "Boot", params(("mac" = Option<String>, Query), ("ip" = Option<String>, Query)), responses((status = 200, body = String, content_type = "text/plain"), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 pub async fn capture(State(st): State<SharedState>, Query(q): Q) -> impl IntoResponse {
     let (mac, ip) = client_ids(&q);
     // No menu on the PCs: Capture is a machine's next start (Devices page), answered by /boot.ipxe itself.
@@ -803,6 +807,7 @@ fn again(msg: &str) -> String {
 }
 
 /// GET /boot/diskless?golden=&mac=&ip= — a registered machine of the golden's groups boots it from the server, no disk.
+#[utoipa::path(get, path = "/boot/diskless", tag = "Boot", params(("golden" = Option<String>, Query), ("mac" = Option<String>, Query), ("ip" = Option<String>, Query)), responses((status = 200, body = String, content_type = "text/plain"), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 pub async fn diskless(
     State(st): State<SharedState>,
     axum::extract::ConnectInfo(peer): axum::extract::ConnectInfo<std::net::SocketAddr>,
@@ -860,6 +865,7 @@ pub async fn diskless(
 
 /// GET /boot/maint?golden=&do=install|boot&mac=&ip= — a golden's maintenance machine installs it from its ISO, or boots
 /// it writable.
+#[utoipa::path(get, path = "/boot/maint", tag = "Boot", params(("golden" = Option<String>, Query), ("do" = Option<String>, Query), ("mac" = Option<String>, Query), ("ip" = Option<String>, Query)), responses((status = 200, body = String, content_type = "text/plain"), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 pub async fn maint(
     State(st): State<SharedState>,
     axum::extract::ConnectInfo(peer): axum::extract::ConnectInfo<std::net::SocketAddr>,
@@ -1096,6 +1102,15 @@ fn boot_script(
             plain(note.unwrap_or(NOTHING_NOTE), 70)
         ),
     }
+}
+
+/// This module's routes for the OpenAPI document (openapi.rs).
+#[derive(utoipa::OpenApi)]
+#[openapi(paths(render, start, capture, diskless, maint, local))]
+struct Api;
+
+pub(crate) fn openapi() -> utoipa::openapi::OpenApi {
+    <Api as utoipa::OpenApi>::openapi()
 }
 
 #[cfg(test)]

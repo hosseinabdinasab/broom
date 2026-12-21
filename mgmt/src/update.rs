@@ -1034,11 +1034,13 @@ async fn blocking<T: Send + 'static>(
 }
 
 /// GET /api/update/status — everything the panel shows.
+#[utoipa::path(get, path = "/api/update/status", tag = "Update", responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn status(State(st): State<SharedState>) -> Result<Json<serde_json::Value>, ApiError> {
     blocking(move || status_json(&st).map(Json).map_err(ise)).await
 }
 
 /// POST /api/update/check — ask GitHub now.
+#[utoipa::path(post, path = "/api/update/check", tag = "Update", responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn check(State(st): State<SharedState>) -> Result<Json<serde_json::Value>, ApiError> {
     blocking(move || {
         let _ = fetch_latest(); // its error is part of the status
@@ -1047,7 +1049,8 @@ async fn check(State(st): State<SharedState>) -> Result<Json<serde_json::Value>,
     .await
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::ToSchema)]
+#[schema(as = UpdateApply)]
 struct Apply {
     /// A release tag; none = the latest.
     #[serde(default)]
@@ -1059,6 +1062,7 @@ struct Apply {
 
 /// POST /api/update/apply {tag?, confirm?} — install now. 409 + {activity, downgrade} until `confirm` when something is
 /// running or the release is older; the answer comes before the restart.
+#[utoipa::path(post, path = "/api/update/apply", tag = "Update", request_body = Apply, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn apply(
     State(st): State<SharedState>,
     Json(b): Json<Apply>,
@@ -1103,7 +1107,8 @@ async fn apply(
     .await
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::ToSchema)]
+#[schema(as = UpdateSettingsBody)]
 struct SettingsBody {
     auto: Option<bool>,
     /// Unix seconds of a one-shot update.
@@ -1113,6 +1118,7 @@ struct SettingsBody {
 }
 
 /// POST /api/update/settings {auto?, at?, clear_at?}
+#[utoipa::path(post, path = "/api/update/settings", tag = "Update", request_body = SettingsBody, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn settings(
     State(st): State<SharedState>,
     Json(b): Json<SettingsBody>,
@@ -1137,12 +1143,22 @@ async fn settings(
 }
 
 /// POST /api/update/dismiss — the last result and note are read.
+#[utoipa::path(post, path = "/api/update/dismiss", tag = "Update", responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn dismiss(State(st): State<SharedState>) -> Result<Json<serde_json::Value>, ApiError> {
     if let Ok(e) = env() {
         let _ = std::fs::remove_file(result_path(&e.exe));
     }
     st.db.set_config(KEY_NOTE, "").map_err(ise)?;
     Ok(crate::api::ok())
+}
+
+/// This module's routes for the OpenAPI document (openapi.rs).
+#[derive(utoipa::OpenApi)]
+#[openapi(paths(status, check, apply, settings, dismiss))]
+struct Api;
+
+pub(crate) fn openapi() -> utoipa::openapi::OpenApi {
+    <Api as utoipa::OpenApi>::openapi()
 }
 
 #[cfg(test)]

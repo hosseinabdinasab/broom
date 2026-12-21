@@ -28,3 +28,8 @@ its core library under the Mozilla Public License 2.0 and its bundled pako under
 mgmt/static/novnc/README.broom.md, LICENSE.txt, LICENSE.MPL-2.0 and vendor/pako/LICENSE. The binary serves these files
 as they are (the Source Code Form) to the browser for the "Maintain in the browser" screen. They are not covered by
 the Apache License above.
+
+mgmt/static/swagger/ holds Swagger UI 5.36.0 (https://github.com/swagger-api/swagger-ui, tag v5.36.0; npm swagger-ui-dist
+5.36.0), unmodified, under the Apache License 2.0, Copyright 2020-2021 SmartBear Software Inc. — see
+mgmt/static/swagger/README.broom.md, LICENSE.txt and swagger-ui-bundle.js.LICENSE.txt (the licenses of the libraries
+inside the bundle). The binary serves these files as they are to the browser for the API page (/api-docs).

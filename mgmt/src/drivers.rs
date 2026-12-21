@@ -271,6 +271,7 @@ fn process(name: &str) -> Result<(String, u64, Vec<String>, usize), String> {
 }
 
 /// GET /api/drivers — packages + which known machines get each (hardware reported by their stage, group, all).
+#[utoipa::path(get, path = "/api/drivers", tag = "Drivers", responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn list(State(st): State<SharedState>) -> Result<Json<Vec<serde_json::Value>>, ApiError> {
     let drivers = st.db.drivers().map_err(ise)?;
     let machines = st.db.machines().map_err(ise)?;
@@ -307,12 +308,14 @@ async fn list(State(st): State<SharedState>) -> Result<Json<Vec<serde_json::Valu
     ))
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::ToSchema)]
+#[schema(as = DriversNameBody)]
 struct NameBody {
     name: String,
 }
 
 /// POST /api/drivers/upload-start {name} — fresh upload folder.
+#[utoipa::path(post, path = "/api/drivers/upload-start", tag = "Drivers", request_body = NameBody, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn upload_start(Json(b): Json<NameBody>) -> Result<Json<serde_json::Value>, ApiError> {
     if !valid_name(&b.name) {
         return Err(bad("package name: 1-64 letters/digits/_/-"));
@@ -323,7 +326,7 @@ async fn upload_start(Json(b): Json<NameBody>) -> Result<Json<serde_json::Value>
     Ok(crate::api::ok())
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::IntoParams)]
 struct ChunkQuery {
     name: String,
     file: String,
@@ -332,6 +335,7 @@ struct ChunkQuery {
 }
 
 /// PUT /api/drivers/upload-chunk?name=&file=&offset=&total= — same chunk protocol as the golden upload.
+#[utoipa::path(put, path = "/api/drivers/upload-chunk", tag = "Drivers", params(ChunkQuery), request_body(content = Vec<u8>, content_type = "application/octet-stream"), responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn upload_chunk(
     Query(q): Query<ChunkQuery>,
     body: Body,
@@ -355,6 +359,7 @@ async fn upload_chunk(
 /// POST /api/drivers/upload-done {name} — unzip, read the .inf hardware IDs, pack the tar.gz (tens of seconds
 /// for a big VGA package; the web shows "processing"). A re-upload with the same name replaces the files
 /// and keeps the targets.
+#[utoipa::path(post, path = "/api/drivers/upload-done", tag = "Drivers", request_body = NameBody, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn upload_done(
     State(st): State<SharedState>,
     Json(b): Json<NameBody>,
@@ -381,7 +386,7 @@ async fn upload_done(
     ))
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::ToSchema)]
 struct TargetsBody {
     id: i64,
     all_machines: bool,
@@ -390,6 +395,7 @@ struct TargetsBody {
 }
 
 /// POST /api/drivers/targets {id, all_machines, groups} — besides the hardware match.
+#[utoipa::path(post, path = "/api/drivers/targets", tag = "Drivers", request_body = TargetsBody, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn set_targets(
     State(st): State<SharedState>,
     Json(b): Json<TargetsBody>,
@@ -423,12 +429,14 @@ async fn set_targets(
     Ok(crate::api::ok())
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::ToSchema)]
+#[schema(as = DriversIdBody)]
 struct IdBody {
     id: i64,
 }
 
 /// POST /api/drivers/delete {id} — machines stop installing it from their next boot.
+#[utoipa::path(post, path = "/api/drivers/delete", tag = "Drivers", request_body = IdBody, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn delete(
     State(st): State<SharedState>,
     Json(b): Json<IdBody>,
@@ -446,13 +454,14 @@ async fn delete(
     Ok(crate::api::ok())
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::IntoParams)]
 struct ForQuery {
     mac: String,
 }
 
 /// POST /api/drivers/for?mac=  body = the machine's hardware IDs, one per line (Windows stage, every boot).
 /// → "name sha256" per line. The MAC is trusted: drivers are not secret (unlike license keys).
+#[utoipa::path(post, path = "/api/drivers/for", tag = "Drivers", params(ForQuery), request_body(content = String, content_type = "text/plain"), responses((status = 200, body = String, content_type = "text/plain"), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn for_machine(
     State(st): State<SharedState>,
     Query(q): Query<ForQuery>,
@@ -507,6 +516,23 @@ async fn for_machine(
         .iter()
         .map(|d| format!("{} {}\n", d.name, d.sha256))
         .collect())
+}
+
+/// This module's routes for the OpenAPI document (openapi.rs).
+#[derive(utoipa::OpenApi)]
+#[openapi(paths(
+    list,
+    upload_start,
+    upload_chunk,
+    upload_done,
+    set_targets,
+    delete,
+    for_machine
+))]
+struct Api;
+
+pub(crate) fn openapi() -> utoipa::openapi::OpenApi {
+    <Api as utoipa::OpenApi>::openapi()
 }
 
 #[cfg(test)]
