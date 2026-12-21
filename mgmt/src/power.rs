@@ -36,7 +36,7 @@ const MAX_MSG: usize = 200;
 const SHOW_FOR: u64 = 180;
 
 /// The last power action sent to a machine, for the Machines page while it plays out.
-#[derive(Serialize, Clone, Debug, PartialEq)]
+#[derive(Serialize, Clone, Debug, PartialEq, utoipa::ToSchema)]
 pub(crate) struct Pending {
     /// on / restart / shutdown / cancel
     pub what: String,
