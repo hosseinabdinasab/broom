@@ -60,7 +60,7 @@ if [ "$CAPTURE" = 1 ]; then
   # / server answered an error" apart.
   capdiag(){
     cap "--- diagnostics (SRV=$SRV, kernel ip= $(sed -n 's/.*\(ip=[^ ]*\).*/\1/p' /proc/cmdline)) ---"
-    { ip -br addr 2>&1 || ip addr 2>&1; echo "routes:"; ip route 2>&1; } 2>&1 | while IFS= read -r l; do cap "  $l"; done
+    { echo "links (LOWER_UP = cable/PHY ready):"; ip -br link 2>&1 || ip link 2>&1; echo "addresses:"; ip -br addr 2>&1 || ip addr 2>&1; echo "routes:"; ip route 2>&1; } 2>&1 | while IFS= read -r l; do cap "  $l"; done
     if command -v ping >/dev/null 2>&1; then
       ping -c 1 -W 2 "${SRV%%:*}" 2>&1 | tail -n 2 | while IFS= read -r l; do cap "  ping: $l"; done
     fi
@@ -79,7 +79,21 @@ if [ "$CAPTURE" = 1 ]; then
     cap "ERROR: no GNU wget in the stage (the server must publish the stage again) - the busybox wget cannot download the tool"
     capdiag
   else
-    if getfile -O /broom/bootrom-mgmt "http://$SRV/broom-capture"; then dl=0; else dl=$?; fi
+    # The kernel got its address from iPXE (static ip=), so it can be set before the NIC's link is up (PHY still
+    # negotiating): wait for a carrier on a real NIC, then retry the download instead of failing on the first packet.
+    n=0
+    while [ $n -lt 15 ]; do
+      ip -br link 2>/dev/null | grep -v '^lo ' | grep -q LOWER_UP && break
+      n=$((n+1)); sleep 1
+    done
+    if [ $n -ge 15 ]; then cap "WARNING: no network card reports a link (LOWER_UP) after 15 s - cable, switch port or missing NIC driver / firmware"
+    elif [ $n -gt 0 ]; then cap "network link came up after $n s"; fi
+    dl=1; try=1
+    while [ $try -le 4 ]; do
+      if getfile -O /broom/bootrom-mgmt "http://$SRV/broom-capture"; then dl=0; break; else dl=$?; fi
+      cap "download attempt $try/4 failed (wget exit $dl)"
+      try=$((try+1)); [ $try -le 4 ] && sleep 3
+    done
     if [ "$dl" != 0 ]; then
       cap "ERROR: could not download the capture tool from http://$SRV/broom-capture (wget exit $dl: 4 network, 5 TLS, 8 server answered an error)"
       capdiag
