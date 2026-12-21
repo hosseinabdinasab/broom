@@ -8,3 +8,4 @@
 - `novnc/` — vendored noVNC
 
 The browser URLs stay flat (`/app.js`, `/app.css`, `/icons.svg`).
+- `swagger/` — vendored Swagger UI (the API page, `/api-docs`) + its page and init script
