@@ -56,6 +56,7 @@ fn modules() -> Vec<utoipa::openapi::OpenApi> {
         crate::logbuf::openapi(),
         crate::dns::openapi(),
         crate::display::openapi(),
+        crate::notices::openapi(),
     ]
 }
 

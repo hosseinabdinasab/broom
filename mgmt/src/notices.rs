@@ -22,7 +22,7 @@ const KEY: &str = "notices";
 /// The newest ones kept.
 const KEEP: usize = 50;
 
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default, utoipa::ToSchema)]
 pub(crate) struct Notice {
     pub id: u64,
     /// Unix time it was last seen.
@@ -94,11 +94,12 @@ pub fn routes() -> Router<SharedState> {
 }
 
 /// GET /api/notices — [{id, at, text, n}], oldest first.
+#[utoipa::path(get, path = "/api/notices", tag = "Server", responses((status = 200, body = Vec<Notice>)))]
 async fn all(State(st): State<SharedState>) -> Json<Vec<Notice>> {
     Json(list(&st))
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::ToSchema)]
 struct DismissBody {
     /// One notice; without it, all of them.
     #[serde(default)]
@@ -106,6 +107,7 @@ struct DismissBody {
 }
 
 /// POST /api/notices/dismiss {id?} (owner).
+#[utoipa::path(post, path = "/api/notices/dismiss", tag = "Server", request_body = DismissBody, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn dismiss(
     State(st): State<SharedState>,
     Json(b): Json<DismissBody>,
@@ -120,6 +122,15 @@ async fn dismiss(
     .map_err(ise)?
     .map_err(ise)?;
     Ok(crate::api::ok())
+}
+
+/// This module's routes for the OpenAPI document (openapi.rs).
+#[derive(utoipa::OpenApi)]
+#[openapi(paths(all, dismiss))]
+struct Api;
+
+pub(crate) fn openapi() -> utoipa::openapi::OpenApi {
+    <Api as utoipa::OpenApi>::openapi()
 }
 
 #[cfg(test)]
