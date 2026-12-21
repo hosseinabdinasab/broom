@@ -18,12 +18,15 @@ use crate::SharedState;
 use crate::api::{ApiError, bad, ise};
 
 /// The address asked for.
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, utoipa::ToSchema)]
 pub(crate) struct Want {
     pub iface: String,
+    #[schema(value_type = String, format = Ipv4)]
     pub ip: Ipv4Addr,
     pub prefix: u8,
+    #[schema(value_type = String, format = Ipv4)]
     pub gateway: Ipv4Addr,
+    #[schema(value_type = Vec<String>, format = Ipv4)]
     pub dns: Vec<Ipv4Addr>,
 }
 
@@ -1121,6 +1124,7 @@ pub fn routes() -> Router<SharedState> {
 }
 
 /// GET /api/hostnet — the distribution, what manages the network, the address now, a waiting change.
+#[utoipa::path(get, path = "/api/hostnet", tag = "Network", responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn status(State(st): State<SharedState>) -> Result<Json<serde_json::Value>, ApiError> {
     blocking(move || {
         let sys = RealSys;
@@ -1153,6 +1157,7 @@ async fn status(State(st): State<SharedState>) -> Result<Json<serde_json::Value>
 }
 
 /// POST /api/hostnet/apply (owner) — checks everything, answers with where to confirm, then applies.
+#[utoipa::path(post, path = "/api/hostnet/apply", tag = "Network", request_body = Want, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn apply_web(
     State(st): State<SharedState>,
     Json(w): Json<Want>,
@@ -1223,12 +1228,13 @@ async fn apply_web(
     Ok(Json(reply))
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::ToSchema)]
 struct Token {
     token: String,
 }
 
 /// POST /api/hostnet/confirm (public: the token is the credential) — keep the change; Broom's settings follow.
+#[utoipa::path(post, path = "/api/hostnet/confirm", tag = "Network", request_body = Token, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn confirm_web(
     State(st): State<SharedState>,
     Json(t): Json<Token>,
@@ -1255,6 +1261,7 @@ async fn confirm_web(
 }
 
 /// POST /api/hostnet/rollback (owner) — give the waiting change up now.
+#[utoipa::path(post, path = "/api/hostnet/rollback", tag = "Network", responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn rollback_web(State(st): State<SharedState>) -> Result<Json<serde_json::Value>, ApiError> {
     blocking(move || {
         let _one = LOCK.lock();
@@ -1472,6 +1479,15 @@ pub fn cli(args: &[String]) -> ! {
             std::process::exit(1);
         }
     }
+}
+
+/// This module's routes for the OpenAPI document (openapi.rs).
+#[derive(utoipa::OpenApi)]
+#[openapi(paths(status, apply_web, confirm_web, rollback_web))]
+struct Api;
+
+pub(crate) fn openapi() -> utoipa::openapi::OpenApi {
+    <Api as utoipa::OpenApi>::openapi()
 }
 
 #[cfg(test)]

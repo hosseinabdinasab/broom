@@ -63,6 +63,7 @@ fn modules() -> Vec<utoipa::openapi::OpenApi> {
         crate::pkgmgr::openapi(),
         crate::inventory::openapi(),
         crate::vnc::openapi(),
+        crate::hostnet::openapi(),
     ]
 }
 
