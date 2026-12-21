@@ -27,6 +27,7 @@ pub fn routes() -> Router<SharedState> {
 }
 
 /// Guest user (created in the Windows golden by the prep script → autologon).
+#[utoipa::path(get, path = "/api/cafe-user", tag = "System", responses((status = 200, body = serde_json::Value)))]
 async fn get_cafe_user(State(st): State<SharedState>) -> Json<serde_json::Value> {
     // Never return the password (it is the shared local Administrator password baked into the golden — write-only,
     // like license keys). Only say whether one is set.
@@ -50,13 +51,14 @@ pub(crate) fn cafe_pass_ok(p: &str) -> bool {
             .all(|c| c.is_ascii_graphic() && !"\"'`$<>&\\".contains(c))
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::ToSchema)]
 struct CafeUser {
     user: String,
     #[serde(default)]
     password: String,
 }
 
+#[utoipa::path(post, path = "/api/cafe-user", tag = "System", request_body = CafeUser, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn set_cafe_user(
     State(st): State<SharedState>,
     Json(b): Json<CafeUser>,
@@ -82,6 +84,7 @@ async fn set_cafe_user(
 }
 
 /// System page values (same defaults as their readers: boot.rs, publish.rs).
+#[utoipa::path(get, path = "/api/config", tag = "System", responses((status = 200, body = serde_json::Value)))]
 async fn get_config(State(st): State<SharedState>) -> Json<serde_json::Value> {
     let (room, warn, reboot, pagefile) = ssd_limits(&st);
     let (streams, _, link) = crate::goldenram::streams(&st);
@@ -121,12 +124,13 @@ fn ssd_limits(st: &SharedState) -> (u64, u64, u64, u64) {
 }
 
 /// GET /api/client-config (public: the Windows stage + watchdog) → "<room GB> <warn GB> <reboot GB> <pagefile GB>".
+#[utoipa::path(get, path = "/api/client-config", tag = "System", responses((status = 200, body = String, content_type = "text/plain")))]
 pub(crate) async fn client_config(State(st): State<SharedState>) -> String {
     let (room, warn, reboot, pagefile) = ssd_limits(&st);
     format!("{room} {warn} {reboot} {pagefile}\n")
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::ToSchema)]
 struct SsdLimits {
     room_gb: u64,
     warn_gb: u64,
@@ -137,6 +141,7 @@ struct SsdLimits {
 }
 
 /// POST /api/config/ssd {room_gb, warn_gb, reboot_gb, pagefile_gb} — read by the clients at each boot.
+#[utoipa::path(post, path = "/api/config/ssd", tag = "System", request_body = SsdLimits, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn set_ssd(
     State(st): State<SharedState>,
     Json(b): Json<SsdLimits>,
@@ -186,11 +191,12 @@ fn save_num(
     Ok(ok())
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::ToSchema)]
 struct Timeout {
     seconds: u64,
 }
 
+#[utoipa::path(post, path = "/api/config/timeout", tag = "System", request_body = Timeout, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn set_timeout(
     State(st): State<SharedState>,
     Json(b): Json<Timeout>,
@@ -204,13 +210,14 @@ async fn set_timeout(
     )
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::ToSchema)]
 struct BootMenu {
     on: bool,
 }
 
 /// POST /api/config/boot-menu {on} — the boot menu on the PCs (on by default). Off: no menu and no shell there; each
 /// PC boots what the server holds for it (boot.rs), chosen on the Devices page.
+#[utoipa::path(post, path = "/api/config/boot-menu", tag = "System", request_body = BootMenu, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn set_boot_menu(
     State(st): State<SharedState>,
     Json(b): Json<BootMenu>,
@@ -227,13 +234,14 @@ async fn set_boot_menu(
     Ok(ok())
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::ToSchema)]
 struct Alert {
     pct: u64,
 }
 
 /// Server resource alert threshold (%): a banner on every page while CPU / RAM / network / the image disk stays at or
 /// above it (sysmon.rs). POST /api/config/alert {pct}
+#[utoipa::path(post, path = "/api/config/alert", tag = "System", request_body = Alert, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn set_alert(
     State(st): State<SharedState>,
     Json(b): Json<Alert>,
@@ -249,13 +257,14 @@ async fn set_alert(
     )
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::ToSchema)]
 struct GoldenStreams {
     value: String,
 }
 
 /// Windows golden downloads at once (goldenram.rs queue): "auto" (from the server's link speed) or a number set by the
 /// admin, 0 = no queue. POST /api/config/golden-streams {value}
+#[utoipa::path(post, path = "/api/config/golden-streams", tag = "System", request_body = GoldenStreams, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn set_golden_streams(
     State(st): State<SharedState>,
     Json(b): Json<GoldenStreams>,
@@ -273,12 +282,13 @@ async fn set_golden_streams(
     Ok(ok())
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::ToSchema)]
 struct ZramReserve {
     mb: u64,
 }
 
 /// RAM (MB) kept for the server when loading a golden into zram (RAM overflow check). POST /api/config/zram-reserve
+#[utoipa::path(post, path = "/api/config/zram-reserve", tag = "System", request_body = ZramReserve, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn set_zram_reserve(
     State(st): State<SharedState>,
     Json(b): Json<ZramReserve>,
@@ -322,6 +332,7 @@ pub(crate) fn pool_need(
     (pool, dynamic + others)
 }
 
+#[utoipa::path(get, path = "/api/dhcp", tag = "System", responses((status = 200, body = serde_json::Value)))]
 async fn get_dhcp(State(st): State<SharedState>) -> Json<serde_json::Value> {
     let g = |k: &str, d: &str| st.db.get_config(k, d);
     let (pool_size, pool_need) = match dhcp::Cfg::load(&*st.db) {
@@ -388,7 +399,7 @@ fn normalize_dns(v: &str) -> Result<String, String> {
         .join(","))
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::ToSchema)]
 struct DhcpBody {
     mode: Option<String>,
     iface: Option<String>,
@@ -479,6 +490,7 @@ fn range_ok(start: &str, end: &str, server: &str, mask: &str) -> Result<(), Stri
 
 /// Save the DHCP config + restart the built-in DHCP/TFTP listeners (dhcp.rs). Every field is validated FIRST; if any
 /// is bad, nothing is saved (a half-saved bad config would keep DHCP/TFTP down after the next restart).
+#[utoipa::path(post, path = "/api/dhcp", tag = "System", request_body = DhcpBody, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn set_dhcp(
     State(st): State<SharedState>,
     Json(b): Json<DhcpBody>,
@@ -590,6 +602,15 @@ async fn restart(st: &SharedState) -> Result<Json<serde_json::Value>, (StatusCod
     Ok(Json(
         serde_json::json!({"ok": true, "reloaded": true, "status": status}),
     ))
+}
+
+/// This module's routes for the OpenAPI document (openapi.rs).
+#[derive(utoipa::OpenApi)]
+#[openapi(paths(get_config, set_timeout, set_boot_menu, set_zram_reserve, set_alert, set_ssd, set_golden_streams, client_config, get_dhcp, set_dhcp, get_cafe_user, set_cafe_user))]
+struct Api;
+
+pub(crate) fn openapi() -> utoipa::openapi::OpenApi {
+    <Api as utoipa::OpenApi>::openapi()
 }
 
 #[cfg(test)]
