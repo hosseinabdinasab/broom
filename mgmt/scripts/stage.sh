@@ -113,7 +113,12 @@ if [ "$CAPTURE" = 1 ]; then
       echo "broom: could not add a boot entry for /dev/$dd - pick its disk in the firmware boot menu" > /dev/console
     fi
   fi
-  printf 'broom: press Enter to restart ' > /dev/console; read -r ans < /dev/console
+  printf 'broom: 1) shell   2) restart  - choose: ' > /dev/console
+  read -r ans < /dev/console
+  if [ "$ans" = 1 ]; then
+    echo "broom: shell - type 'exit' to go back (then restart)" > /dev/console
+    sh < /dev/console > /dev/console 2>&1
+  fi
   restart "capture finished"
 fi
 [ -n "$NAME" ] && [ -n "$HASH" ] && [ -n "$SRV" ] || die "missing broom.name/hash/srv on cmdline"
