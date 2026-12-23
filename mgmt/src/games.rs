@@ -339,7 +339,8 @@ async fn upsert(
     }
     if want > have {
         if old.is_none() {
-            crate::volumes::create_on(&st, b.volume.as_deref(), "games", &name).map_err(bad)?;
+            let disk = crate::volumes::choose(&st, "games", b.volume.as_deref()).map_err(bad)?;
+            crate::volumes::create_on(&st, disk.as_deref(), "games", &name).map_err(bad)?;
         }
         std::fs::create_dir_all(p.parent().unwrap()).map_err(ise)?;
         let f = std::fs::OpenOptions::new()

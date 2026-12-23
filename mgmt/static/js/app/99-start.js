@@ -13,7 +13,7 @@ const ACTIONS={
   dvToggle:(k,el)=>dvToggle(k,el.checked), dvSelectAll:el=>dvSelectAll(el.checked),
   wake,manage,regMachine,loadStatus,setBase,clearMFilters,mPrev,mNext,mPageSize,setKey,rearmKey,
   loadDevices,dvOpen,dvSave,dvDelete,dvClose,dvBulk,dvRegister,dvImport,dvAdd,dvRender,dvHide,dvBroomDisk,
-  volMove,volFormat,volFolder,volRemove,loadServerDisks,
+  volMove,volFormat,volFolder,volRemove,loadServerDisks,prioMove,prioRemove,prioAdd,
   userAdd,userRole,userPw,userDel,rekey,saveDnsGate,dnsResolveShow,
   loadImages,addImage,setDefault,toggleCache,toggleSsd,togglePreload,editImgGroups,republish,showVersions,exportImage,editBoot,delImage,
   snapshotImage,dedupImage,rollbackImage,versionToImage,deleteVersion,

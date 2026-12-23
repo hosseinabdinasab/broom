@@ -105,7 +105,7 @@ boot fails can't run without the reset) and **DNS — only for healthy machines*
 
 ## 4. Server disks {#server-disks}
 
-**Server → Disks** lists the server's disks with their health. An image or iSCSI disk can live on any of them.
+**Disks** lists the server's disks with their health. An image or iSCSI disk can live on any of them.
 
 - **Format** a free disk (type its name to confirm): it is erased, formatted **XFS with reflink** (ext4 when the
   server has no `mkfs.xfs`: install `xfsprogs`) and mounted by Broom at every start.

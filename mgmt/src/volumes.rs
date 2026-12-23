@@ -26,6 +26,7 @@ pub fn routes() -> Router<SharedState> {
         .route("/api/volumes/folder", post(add_folder))
         .route("/api/volumes/remove", post(remove))
         .route("/api/volumes/move", post(move_item))
+        .route("/api/volumes/priority", post(set_priority))
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -81,6 +82,23 @@ pub fn volume_of(st: &SharedState, kind: &str, name: &str) -> Option<String> {
         .into_iter()
         .find(|v| to.starts_with(&v.path))
         .map(|v| v.id)
+}
+
+/// A folder for a new item at `at` (home side) on disk `vol`, as `sub` there, linked from `at`.
+pub(crate) fn link(st: &SharedState, vol: &str, at: &Path, sub: &Path) -> Result<(), String> {
+    let v = find(st, vol)?;
+    if !mounted_or_folder(&v) {
+        return Err(format!("disk {} is not mounted", v.id));
+    }
+    if std::fs::symlink_metadata(at).is_ok() {
+        return Ok(()); // already there
+    }
+    let to = v.path.join(sub);
+    std::fs::create_dir_all(&to).map_err(|e| format!("{}: {e}", to.display()))?;
+    if let Some(p) = at.parent() {
+        std::fs::create_dir_all(p).map_err(|e| e.to_string())?;
+    }
+    std::os::unix::fs::symlink(&to, at).map_err(|e| format!("{}: {e}", at.display()))
 }
 
 /// A new image / games disk created on volume `vol` (None = home): its folders made there, linked from home.
@@ -678,6 +696,115 @@ fn move_blocking(st: &SharedState, kind: &str, name: &str, to: Option<&str>) -> 
     create_on(st, to, kind, name)
 }
 
+// ---------- priority lists ----------
+// Each kind has an ordered list of disks (config "disk_priority", JSON). A new item goes to the first one with room;
+// nothing moves by itself afterwards.
+
+/// The kinds that have a list: images, iSCSI games disks, diskless goldens.
+const PRIORITY_KINDS: [&str; 3] = ["image", "games", "golden"];
+
+fn priority(st: &SharedState) -> std::collections::BTreeMap<String, Vec<String>> {
+    serde_json::from_str(&st.db.get_config("disk_priority", "{}")).unwrap_or_default()
+}
+
+/// The first disk of `list` with more than `reserve_pct` % (and 1 GB) free; `space` = (free, total), None = not
+/// mounted. An empty list = None (broom's own folder); a list where none fits = refused, never a silent fallback.
+pub(crate) fn pick(
+    list: &[String],
+    reserve_pct: u8,
+    space: impl Fn(&str) -> Option<(u64, u64)>,
+) -> Result<Option<String>, String> {
+    if list.is_empty() {
+        return Ok(None);
+    }
+    list.iter()
+        .find(|id| {
+            space(id).is_some_and(|(free, total)| {
+                free > 1 << 30
+                    && u128::from(free) * 100 > u128::from(total) * u128::from(reserve_pct)
+            })
+        })
+        .map(|id| Some(id.clone()))
+        .ok_or_else(|| {
+            format!(
+                "no disk of the priority list has room or is mounted ({}): see the Disks page",
+                list.join(", ")
+            )
+        })
+}
+
+/// Where a new item of `kind` goes: `asked` when a disk (or "home") was chosen, else by the kind's list.
+pub(crate) fn choose(
+    st: &SharedState,
+    kind: &str,
+    asked: Option<&str>,
+) -> Result<Option<String>, String> {
+    if let Some(a) = asked.filter(|a| !a.is_empty()) {
+        return Ok((a != "home").then(|| a.to_string()));
+    }
+    let list = priority(st).remove(kind).unwrap_or_default();
+    pick(&list, crate::diskless::free_pct(st), |id| {
+        let v = find(st, id).ok().filter(mounted_or_folder)?;
+        let (used, total) = crate::sysmon::space(&v.path)?;
+        Some((total.saturating_sub(used), total))
+    })
+}
+
+/// Is the folder `at` (a link followed) on the disk mounted at `disk`?
+fn is_on(at: &Path, disk: &Path) -> bool {
+    std::fs::canonicalize(at).is_ok_and(|p| p.starts_with(disk))
+}
+
+/// The diskless goldens whose folder is on the disk at `disk`.
+fn goldens_on(st: &SharedState, disk: &Path) -> Vec<String> {
+    let Ok(dir) = crate::diskless::dir_of(st, "golden") else {
+        return Vec::new();
+    };
+    crate::diskless::goldens(st)
+        .into_iter()
+        .filter(|g| is_on(&dir.join(&g.name), disk))
+        .map(|g| g.name)
+        .collect()
+}
+
+#[derive(Deserialize, utoipa::ToSchema)]
+struct PriorityReq {
+    /// "image" | "games" | "golden".
+    kind: String,
+    /// Volume ids, first = first choice; empty = broom's own folder.
+    ids: Vec<String>,
+}
+
+/// POST /api/volumes/priority {kind, ids} (owner) — a kind's list.
+#[utoipa::path(post, path = "/api/volumes/priority", tag = "Server disks", request_body = PriorityReq, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
+async fn set_priority(
+    State(st): State<SharedState>,
+    Json(b): Json<PriorityReq>,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    if !PRIORITY_KINDS.contains(&b.kind.as_str()) {
+        return Err(bad("kind: image, games or golden"));
+    }
+    let mut ids: Vec<String> = Vec::new();
+    for id in b.ids {
+        find(&st, &id).map_err(bad)?;
+        if !ids.contains(&id) {
+            ids.push(id);
+        }
+    }
+    crate::db::edit_json(
+        &*st.db,
+        "disk_priority",
+        |all: &mut std::collections::BTreeMap<String, Vec<String>>| {
+            all.insert(b.kind.clone(), ids.clone());
+            Ok::<(), String>(())
+        },
+    )
+    .map_err(ise)?
+    .map_err(bad)?;
+    tracing::info!("disk priority for {}: {}", b.kind, ids.join(", "));
+    Ok(ok())
+}
+
 // ---------- API ----------
 
 /// GET /api/volumes[?disks=1] — broom's volumes (with what is on them) and the home folder; with disks=1 also the
@@ -725,11 +852,12 @@ async fn list(
                 "id": v.id, "path": v.path, "uuid": v.uuid, "fstype": v.fstype, "mounted": up,
                 "space": if up { space(&v.path) } else { serde_json::Value::Null },
                 "images": on(&v.id, "image", &images), "games": on(&v.id, "games", &games),
+                "goldens": if up { goldens_on(&st, &v.path) } else { Vec::new() },
             })
         })
         .collect();
     Json(serde_json::json!({
-        "disks": disks, "volumes": vols,
+        "disks": disks, "volumes": vols, "priority": priority(&st),
         "home": {"path": crate::home(), "space": space(crate::home())},
     }))
 }
@@ -840,6 +968,11 @@ async fn remove(
                 .filter(|d| volume_of(&st, "games", &d.name).as_deref() == Some(v.id.as_str()))
                 .map(|d| format!("iSCSI disk {}", d.name)),
         )
+        .chain(
+            goldens_on(&st, &v.path)
+                .into_iter()
+                .map(|g| format!("diskless golden {g}")),
+        )
         .collect();
     if !busy.is_empty() {
         return Err(bad(format!(
@@ -866,6 +999,15 @@ async fn remove(
     })
     .map_err(ise)?
     .map_err(bad)?;
+    // Gone from the priority lists too.
+    let _ = crate::db::edit_json(
+        &*st.db,
+        "disk_priority",
+        |all: &mut std::collections::BTreeMap<String, Vec<String>>| {
+            all.values_mut().for_each(|l| l.retain(|x| x != &v.id));
+            Ok::<(), String>(())
+        },
+    );
     tracing::info!("broom disk {} removed ({})", v.id, v.path.display());
     Ok(ok())
 }
@@ -951,7 +1093,7 @@ async fn move_item(
 
 /// This module's routes for the OpenAPI document (openapi.rs).
 #[derive(utoipa::OpenApi)]
-#[openapi(paths(list, format_disk, add_folder, remove, move_item))]
+#[openapi(paths(list, format_disk, add_folder, remove, move_item, set_priority))]
 struct Api;
 
 pub(crate) fn openapi() -> utoipa::openapi::OpenApi {

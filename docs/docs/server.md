@@ -55,7 +55,7 @@ The command waits for you to type `yes`. `--yes` skips that (no safety net); `--
 
 ## Server disks {#disks}
 
-**Server → Disks** lists the disks with their health. An image or iSCSI disk can live on any of them.
+**Disks** lists the disks with their health. An image or iSCSI disk can live on any of them.
 
 - **Format** a free disk (type its name to confirm): it is erased, formatted XFS with reflink (ext4 when
   `mkfs.xfs` is missing: install `xfsprogs`) and mounted by Broom at every start.
@@ -63,6 +63,21 @@ The command waits for you to type `yes`. `--yes` skips that (no safety net); `--
 - Pick the disk when creating an image, or move one later with its **Server disk** column.
 
 On XFS with reflink or btrfs, versions share their common data. On ext4 every version takes its full size.
+
+### Which disk gets new data {#priority}
+
+Under the disks, one card each for **Images**, **iSCSI disks** and **Diskless goldens** holds an ordered list of disks.
+A new image, games disk or golden is created on the **first disk of its list that has room**: more than the drive's
+reserve (Diskless → *Drive keeps free, %*) and at least 1 GB. Move the disks up and down to set the order.
+
+- Nothing moves by itself afterwards: an existing item stays where it is. Move one with its **Server disk** column.
+- If no disk of the list has room, or none is mounted, creating is refused and says so. It never falls back to
+  Broom's folder on its own.
+- A disk picked when creating an image or games disk (or *broom folder*) wins over the list.
+- An empty list means Broom's own folder, as before: servers upgraded from earlier versions keep working untouched.
+- One disk failing loses only what is on it. A disk holding data cannot be removed.
+
+Not covered yet: the machines' writeback layers and the ISO library stay where Diskless → *Storage* puts them.
 
 ## Live load and alerts {#load}
 

@@ -2049,7 +2049,15 @@ async fn upsert(
         )));
     }
     if want > have {
-        std::fs::create_dir_all(p.parent().unwrap()).map_err(ise)?;
+        let dir = p.parent().unwrap();
+        // A new golden goes to the first disk of its priority list that has room.
+        if !dir.exists()
+            && let Some(disk) = crate::volumes::choose(&st, "golden", None).map_err(bad)?
+        {
+            let sub = std::path::Path::new("goldens").join(&name);
+            crate::volumes::link(&st, &disk, dir, &sub).map_err(bad)?;
+        }
+        std::fs::create_dir_all(dir).map_err(ise)?;
         let f = std::fs::OpenOptions::new()
             .create(true)
             .truncate(false)

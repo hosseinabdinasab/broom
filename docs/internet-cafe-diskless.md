@@ -133,7 +133,7 @@ PCs with **several disks**: open **Devices → that PC → Disks** and press **U
 hold Windows (nothing to type at the client). Better **hide the other disks from customers** (for a whole group on the
 **Groups** page, or per PC): customers can't see or write them, so nothing is left behind after a restart.
 
-**A new disk in the server:** **Server → Disks**, press **Format** on the new disk (type its name to confirm). Then pick
+**A new disk in the server:** **Disks**, press **Format** on the new disk (type its name to confirm). Then pick
 it when creating an image / iSCSI disk, or move an image / iSCSI disk there with the **Server disk** column on the
 Images / iSCSI Disks pages. Broom formats it XFS: there the image versions share their common data, so keep the images
 on it ([more](user-guide.md#server-disks)).
