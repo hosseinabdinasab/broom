@@ -767,7 +767,7 @@ fn goldens_on(st: &SharedState, disk: &Path) -> Vec<String> {
         .collect()
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::ToSchema)]
 struct PriorityReq {
     /// "image" | "games" | "golden".
     kind: String,
@@ -776,6 +776,7 @@ struct PriorityReq {
 }
 
 /// POST /api/volumes/priority {kind, ids} (owner) — a kind's list.
+#[utoipa::path(post, path = "/api/volumes/priority", tag = "Server disks", request_body = PriorityReq, responses((status = 200, body = serde_json::Value), (status = 400, description = "The reason, for the admin", body = String, content_type = "text/plain")))]
 async fn set_priority(
     State(st): State<SharedState>,
     Json(b): Json<PriorityReq>,
@@ -1092,7 +1093,7 @@ async fn move_item(
 
 /// This module's routes for the OpenAPI document (openapi.rs).
 #[derive(utoipa::OpenApi)]
-#[openapi(paths(list, format_disk, add_folder, remove, move_item))]
+#[openapi(paths(list, format_disk, add_folder, remove, move_item, set_priority))]
 struct Api;
 
 pub(crate) fn openapi() -> utoipa::openapi::OpenApi {
