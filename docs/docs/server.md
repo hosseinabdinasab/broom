@@ -77,7 +77,14 @@ reserve (Diskless → *Drive keeps free, %*) and at least 1 GB. Move the disks u
 - An empty list means Broom's own folder, as before: servers upgraded from earlier versions keep working untouched.
 - One disk failing loses only what is on it. A disk holding data cannot be removed.
 
-Not covered yet: the machines' writeback layers and the ISO library stay where Diskless → *Storage* puts them.
+Two more cards cover the machines and the ISO library:
+
+- **Machines' writeback:** a machine's layers go to the first disk with room the first time the machine boots a golden.
+  They stay there, and go with the machine (or the golden) when it is deleted. If that disk fills up, the machine's
+  session is stopped by the usual limit until you move its layers by hand.
+- **ISO library:** an installer is uploaded to the first disk with room and kept there; the library holds a link to it.
+
+Both lists empty: Diskless → *Storage* decides, as before.
 
 ## Live load and alerts {#load}
 

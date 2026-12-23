@@ -17,5 +17,5 @@ maintainer: the order is theirs). Chosen: priority lists over the existing volum
 
 ## Phases
 1. A **Disks** page: the server's disks and one card per list, for images, iSCSI games disks and diskless goldens.
-2. Writeback (per machine) and the ISO library. Needs: removal that follows the links (`iscsid/golden.rs` forget,
+2. **Done:** writeback (per machine) and the ISO library. Removal now follows the links (`iscsid/golden.rs` forget,
    golden delete) and ISO moves across filesystems.

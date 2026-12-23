@@ -549,6 +549,7 @@
   "server_disks": "Ổ trên server",
   "disk_missing": "chưa mount",
   "free_space": "trống {0}",
+  "machines_writeback": "Writeback của máy",
   "power": "Nguồn",
   "preload_off": "Preload: tắt",
   "preload_on": "Preload: bật",
