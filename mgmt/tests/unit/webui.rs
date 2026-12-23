@@ -473,6 +473,7 @@ fn languages_are_listed_from_the_folder() {
     let l = crate::assets::languages();
     assert_eq!(l.get("en").map(String::as_str), Some("English"));
     assert_eq!(l.get("vi").map(String::as_str), Some("Tiếng Việt"));
+    assert_eq!(l.get("fa").map(String::as_str), Some("فارسی"));
 }
 
 /// A button names its function in data-click / data-change / data-input (or act('name', …)): each must be in ACTIONS,

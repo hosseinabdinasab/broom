@@ -2,6 +2,8 @@
 
 # Broom — open-source diskless boot server for Windows 11 & Linux
 
+[English](README.md) · [فارسی](README.fa.md)
+
 [![Release](https://img.shields.io/github/v/release/semi-system/broom)](https://github.com/semi-system/broom/releases/latest)
 [![License](https://img.shields.io/github/license/semi-system/broom)](LICENSE)
 
@@ -525,6 +527,8 @@ server sends it there), the tests run by themselves, and the PC restarts into it
 | Content | **Images**, **iSCSI Disks**, **Diskless** (goldens), **Maintenance** (update Windows and games: a PC or the VM, Save), **Drivers** |
 | Config | **Network** (DHCP, Secure Boot, strict reset, DNS), **Windows** (guest user, SSD room, downloads), **Settings** (users, boot menu) |
 | Tools | **Benchmark**, **Diagnostics** (test a PC's hardware), **Logs** |
+
+The pages follow the browser language, or the language picked at the top right: English, Tiếng Việt and فارسی.
 
 Accounts and roles (Settings): **owner** — everything; **staff** — look, Remote, Wake, update a games disk from a PC
 and save it; no deleting or settings. Both are built in. The owner can make **more roles**: a name and what its

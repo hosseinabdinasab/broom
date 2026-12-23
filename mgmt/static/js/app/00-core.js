@@ -14,8 +14,8 @@ const ic=(n,c)=>`<svg class="ic ${c??n}" ${ICON_LABEL[n]?`role="img" aria-label=
 const MARK={'✓':'ok','✗':'err','⏳':'wait'};
 function say(el,t){if(el)el.innerHTML=esc(t).replace(/[✓✗⏳]/g,c=>ic(MARK[c]));}
 // Badges used in several tables: machine on/off, image OS.
-const led=on=>`<span class="badge ${on?'text-bg-success':'text-bg-secondary'}">${on?'ON':'OFF'}</span>`;
-const osPill=os=>`<span class="badge rounded-pill ${os==='linux'?'text-bg-success':'text-bg-info'}">${esc(os)}</span>`;
+const led=on=>`<span class="badge ${on?'text-bg-success':'text-bg-secondary'}">${esc(_t(on?'on':'off',on?'ON':'OFF'))}</span>`;
+const osPill=os=>`<span class="badge rounded-pill ${os==='linux'?'text-bg-success':'text-bg-info'}">${esc(os==='linux'?_t('linux','Linux'):os==='windows'?_t('windows','Windows'):os)}</span>`;
 // No data in inline JS (onclick="f('${esc(x)}')" is unsafe: the browser decodes &#39; back to ' before running
 // it; the CSP blocks inline handlers anyway). Elements name an ACTIONS entry in data-click / data-change /
 // data-input and carry JSON args in data-args; one listener per event type calls ACTIONS[name](...args, el, event).
