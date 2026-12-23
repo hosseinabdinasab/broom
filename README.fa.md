@@ -252,7 +252,9 @@ journalctl -u bootrom-mgmt -f            # توکن یک‌بارهٔ راه‌�
 
 ## داده، پشتیبان
 
-```text
+<div dir="ltr">
+
+```
 /opt/bootrom/
 ├── bootrom-mgmt     # باینری
 ├── bootrom.db       # پیکربندی، حساب‌ها، ماشین‌ها، کلید مجوز، ایمیج‌ها (SQLite)
@@ -264,6 +266,8 @@ journalctl -u bootrom-mgmt -f            # توکن یک‌بارهٔ راه‌�
 ├── tftp/            # فایل‌های بوت، با Publish از نو ساخته می‌شوند
 └── work/            # موقت
 ```
+
+</div>
 
 جایگزین‌ها: `BOOTROM_HOME`، `BOOTROM_IMAGES_DIR`، `BOOTROM_STORAGE_DIR`، `BOOTROM_DB=sqlite:///path/bootrom.db`.
 
@@ -304,7 +308,9 @@ journalctl -u bootrom-mgmt -f            # توکن یک‌بارهٔ راه‌�
   ```
 - ‏CI (`.github/workflows/build.yml`) آزمایش می‌کند، باینری ایستا، کمک‌کننده‌های Windows و بستهٔ استیج را می‌سازد، و هر push به `main` را منتشر می‌کند.
 
-```text
+<div dir="ltr">
+
+```
 mgmt/
 ├── src/        # سرور: منوی بوت، ایمیج، انتشار، گرفتن، dhcp / tftp / iscsi، winstage + vhdx، ریموت، احراز هویت
 │   ├── iscsid/ # دیمون هدف iSCSI
@@ -313,6 +319,8 @@ mgmt/
 ├── static/     # پنل وب
 └── ipxe/       # کامیت + وصله‌های iPXE؛ signed/ = ساخت‌های رسمی Secure Boot
 ```
+
+</div>
 
 <a id="faq"></a>
 
