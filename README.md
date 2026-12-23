@@ -526,6 +526,8 @@ server sends it there), the tests run by themselves, and the PC restarts into it
 | Config | **Network** (DHCP, Secure Boot, strict reset, DNS), **Windows** (guest user, SSD room, downloads), **Settings** (users, boot menu) |
 | Tools | **Benchmark**, **Diagnostics** (test a PC's hardware), **Logs** |
 
+The pages follow the browser language, or the language picked at the top right: English, Tiếng Việt and فارسی.
+
 Accounts and roles (Settings): **owner** — everything; **staff** — look, Remote, Wake, update a games disk from a PC
 and save it; no deleting or settings. Both are built in. The owner can make **more roles**: a name and what its
 accounts may do beyond looking — `remote`, `wake`, `power` (restart / shut down), `games` (update a games disk from a
