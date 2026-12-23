@@ -28,12 +28,16 @@ function editGroup(n){if(!grData)return;grCur=n;const g=grData,lc=n.toLowerCase(
   document.getElementById('gr_goldens').innerHTML=(g.goldens||[]).map(d=>'<div class="d-flex align-items-center gap-2">'+box(d.name,grIn(d,n),esc(d.name)+' '+osPill(d.os))+pick('g'+d.name,d)+'</div>').join('')||'—';
   document.getElementById('gr_drivers').innerHTML=g.drivers.map(d=>box(d.id,d.all||grIn(d,n),
     esc(d.name)+(d.all?all:''),d.all,d.all?'for every machine — change it on the Drivers page':'')).join('')||'—';
-  document.getElementById('gr_hide').checked=(g.hide_disks||[]).some(x=>x.toLowerCase()===lc);}
+  document.getElementById('gr_hide').checked=(g.hide_disks||[]).some(x=>x.toLowerCase()===lc);
+  // Empty = the general limit (Diskless → Session limits), shown as the placeholder; 0 = none for this group.
+  const sl=document.getElementById('gr_sgb'),mine=Object.entries(g.session_limits||{}).find(([k])=>k.toLowerCase()===lc);
+  sl.value=mine?mine[1]:'';
+  sl.placeholder=_t('general_limit','general: {0}',[g.session_default_gb||'0']);}
 function closeGroup(){grCur=null;const e=document.getElementById('gr_edit');if(e)e.style.display='none';}
 async function saveGroup(){const m=document.getElementById('gr_emsg');
   const ids=(id,num)=>[...document.querySelectorAll('#'+id+' input:checked:not(:disabled)')].map(e=>num?+e.dataset.v:e.dataset.v);
   const versions=Object.fromEntries([...document.querySelectorAll('#gr_edit select[data-ver]')].map(e=>[e.dataset.ver,e.value===''?null:+e.value]));
-  const body={name:grCur,machines:ids('gr_machines',1),images:ids('gr_images',1),disks:ids('gr_disks',0),goldens:ids('gr_goldens',0),drivers:ids('gr_drivers',1),hide_disks:document.getElementById('gr_hide').checked,versions};
+  const body={name:grCur,machines:ids('gr_machines',1),images:ids('gr_images',1),disks:ids('gr_disks',0),goldens:ids('gr_goldens',0),drivers:ids('gr_drivers',1),hide_disks:document.getElementById('gr_hide').checked,session_gb:document.getElementById('gr_sgb').value.trim(),versions};
   try{await j('/api/groups/set',mk(body));say(m,' ✓ saved');}
   catch(e){if(/EVERY machine/.test(e.message)&&await sure(e.message+'.\n\n'+_t('save_anyway','Save anyway?'))){
       try{await j('/api/groups/set',mk({...body,allow_all:true}));say(m,' ✓ saved');}catch(e2){say(m,' ✗ '+e2.message);}}

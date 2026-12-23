@@ -340,3 +340,24 @@ fn games_disk_copy_per_machine() {
     games::set(Vec::new()).unwrap();
     let _ = std::fs::remove_dir_all(&d);
 }
+
+/// A machine of a group with its own limit gets it; the others get the golden's general one.
+#[test]
+fn a_machine_may_have_its_own_session_limit() {
+    let mut c = Config {
+        session_max: 5 << 30,
+        ..Default::default()
+    };
+    c.machine_max.insert("aabbccddee01".into(), 20 << 30);
+    c.machine_max.insert("aabbccddee02".into(), 0);
+    assert_eq!(session_limit(&c, "aabbccddee01"), 20 << 30);
+    assert_eq!(session_limit(&c, "aabbccddee02"), 0); // no limit of its own
+    assert_eq!(session_limit(&c, "aabbccddee03"), 5 << 30);
+    // an older config (no table) deserializes, with the general limit for every machine
+    let old: Config = serde_json::from_str(
+        r#"{"disk":{"name":"g","iqn":"i","path":"/p"},"dir":"/d","session_max":7}"#,
+    )
+    .unwrap();
+    assert!(old.machine_max.is_empty());
+    assert_eq!(session_limit(&old, "aabbccddee01"), 7);
+}

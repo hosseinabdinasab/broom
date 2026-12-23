@@ -30,6 +30,11 @@ current IP, choose **Boots** and the Broom disk. Register a PC before its first 
 A group decides its boot menu, the images on its PCs' SSDs, its iSCSI disks, diskless goldens, drivers and hidden
 local disks. Things set for no group go to everyone. Groups organize; they are not access control.
 
+**Session writes (diskless):** a group's own limit, in GB, on what one of its machines may write in one session (per
+disk, like Diskless → *Session limits*, which is the general limit). Empty = the general limit; `0` = no limit for
+this group. It follows the group when it is renamed and goes when it is deleted. A change applies from each
+machine's next boot. It is the limit of diskless machines; a Windows PC running from its SSD has *Windows → SSD room*.
+
 **New machines:** unknown PCs that network-boot can join a group by themselves, named `NEW-<end of MAC>` with their
 current IP (only on the server's own LAN, at most 250 waiting). With the DHCP server off, give them a static lease on
 the router too. Their disks are never partitioned without asking.

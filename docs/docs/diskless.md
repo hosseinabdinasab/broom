@@ -57,7 +57,9 @@ maintenance machine. **Retry** runs the server side again with the cards already
 - **Where things are kept:** pick the server disk for goldens and machines' layers (only while empty).
 - **Keep older versions** until a drive has less than N % free; off (default) merges old versions away once machines
   run the newest. A version a group is held on is always kept, with every newer one.
-- **Session limit:** GB per disk per machine (0 = none) and % the drive keeps free; Windows pagefile size.
+- **Session limit:** GB per disk per machine (0 = none) and % the drive keeps free; Windows pagefile size. A machine
+  that reaches its limit cannot write more (Windows restarts itself); the session is dropped at its next boot. A
+  group can have its own limit: see [Groups](machines.md#groups).
 - **Windows on the machines:** no Windows Update, no browser self-update, no driver search, games drives before the
   desktop (on by default); Defender skips games drives, Firewall off, no UAC prompts, Game Mode (off by default).
   A change makes each PC set itself up again (one extra restart).

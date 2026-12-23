@@ -717,3 +717,69 @@ fn a_set_up_steps_output_is_plain_text_in_its_own_folder() {
     assert_eq!(hook_file("", "00:e2:69:b1:a1:e3"), None);
     assert_eq!(hook_file("w11", "nonsense"), None);
 }
+
+// ---------- a group's own limit on a session's writes ----------
+
+fn limits(l: &[(&str, u64)]) -> std::collections::BTreeMap<String, u64> {
+    l.iter().map(|(g, n)| (g.to_string(), *n)).collect()
+}
+
+/// A machine takes its group's limit (names compare without case); no group, or a group with none = the general limit.
+#[test]
+fn a_machine_takes_its_groups_limit() {
+    let l = limits(&[("VIP", 20), ("Guests", 0)]);
+    assert_eq!(super::limit_of(&l, Some("vip")), Some(20));
+    assert_eq!(super::limit_of(&l, Some("VIP")), Some(20));
+    assert_eq!(super::limit_of(&l, Some("guests")), Some(0)); // 0 = no limit for that group
+    assert_eq!(super::limit_of(&l, Some("other")), None);
+    assert_eq!(super::limit_of(&l, None), None);
+    assert_eq!(super::limit_of(&limits(&[]), Some("VIP")), None);
+}
+
+/// The group is renamed or deleted: its limit follows, or goes.
+#[test]
+fn a_groups_limit_follows_its_name() {
+    let mut l = limits(&[("VIP", 20), ("Other", 5)]);
+    super::rename_limit(&mut l, "vip", Some("Gold"));
+    assert_eq!(l, limits(&[("Gold", 20), ("Other", 5)]));
+    super::rename_limit(&mut l, "gold", None);
+    assert_eq!(l, limits(&[("Other", 5)]));
+    super::rename_limit(&mut l, "nobody", Some("x"));
+    assert_eq!(l, limits(&[("Other", 5)]));
+}
+
+/// "" = the general limit again; a number of GB sets it; anything else is refused.
+#[test]
+fn a_limit_is_typed_as_gb_or_left_empty() {
+    assert_eq!(super::parse_limit(""), Ok(None));
+    assert_eq!(super::parse_limit(" "), Ok(None));
+    assert_eq!(super::parse_limit("20"), Ok(Some(20)));
+    assert_eq!(super::parse_limit("0"), Ok(Some(0)));
+    assert!(super::parse_limit("-1").is_err());
+    assert!(super::parse_limit("ten").is_err());
+    assert!(super::parse_limit("100001").is_err());
+}
+
+/// What goes to the daemon: each machine of a group with a limit, by its MAC as the daemon reads it, in bytes.
+#[test]
+fn the_daemon_gets_each_machines_limit_by_mac() {
+    let m = |id: i64, grp: Option<&str>| Machine {
+        id,
+        mac: format!("02:00:00:00:00:{id:02X}"),
+        grp: grp.map(Into::into),
+        ..Default::default()
+    };
+    let all = [
+        m(1, Some("VIP")),
+        m(2, Some("guests")),
+        m(3, None),
+        m(4, Some("Staff")),
+    ];
+    let refs: Vec<&Machine> = all.iter().collect();
+    let l = limits(&[("vip", 20), ("Guests", 0)]);
+    let got = super::machine_max(&l, &refs);
+    assert_eq!(got.len(), 2);
+    assert_eq!(got["020000000001"], 20 << 30);
+    assert_eq!(got["020000000002"], 0);
+    assert!(super::machine_max(&limits(&[]), &refs).is_empty());
+}
