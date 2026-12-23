@@ -11,7 +11,7 @@ async function loadStatus(){
   if(!winImages)winImages=(await j('/api/images').catch(()=>[])).filter(i=>i.os==='windows');
   allMachines=await j('/api/status');
   const online=allMachines.filter(m=>m.online).length;
-  document.getElementById('onlinecount').textContent=online+'/'+allMachines.length+' online';
+  document.getElementById('onlinecount').textContent=_t('online_count','{0}/{1} online',[online,allMachines.length]);
   if(curPage==='machines')renderMachines();
 }
 // Machines in a session of the Maintenance page (id → what for), marked in the table; read when the page is opened.
@@ -42,7 +42,7 @@ function renderMachines(){
   document.querySelector('#machines tbody').innerHTML=page.map(m=>
     `<tr>
        <td>${m.registered&&m.id!=null?`<input type="checkbox" class="form-check-input" data-change="mSelOne" data-args="${esc(JSON.stringify([m.id]))}"${mSel.has(m.id)?' checked':''} aria-label="select">`:''}</td>
-       <td>${m.hostname?esc(m.hostname):'<span class="mono">—</span>'} ${m.registered?'':'<span class="badge rounded-pill text-bg-warning">new</span>'}</td>
+       <td>${m.hostname?esc(m.hostname):'<span class="mono">—</span>'} ${m.registered?'':'<span class="badge rounded-pill text-bg-warning">'+esc(_t('new','new'))+'</span>'}</td>
        <td class="mono">${m.grp?esc(m.grp):'—'}</td>
        <td class="mono">${esc(m.ip)}</td><td class="mono">${esc(m.mac)}</td>
        <td>${led(m.online)}${m.not_reset?' <span class="badge text-bg-danger" title="Windows started from the SSD without a PXE boot at '+new Date(m.not_reset*1000).toLocaleString()+' — this session was NOT reset (cable out, server down, boot order changed?). Cleared by the next PXE boot.">'+esc(_t('not_reset','not reset'))+'</span>':''}${m.ssd_low?' <span class="badge text-bg-danger" title="SSD almost full during the session: '+gbs(m.ssd_low[0])+' free at '+new Date(m.ssd_low[1]*1000).toLocaleString()+' (the guest wrote a lot; Windows → SSD room). Cleared by the next PXE boot.">'+esc(_t('ssd_full','SSD full'))+'</span>':''}${pwBadge(m)}${mxBadge(m.metrics)}${upBadge(m)}${baseBadge(m)}${sessBadge(m)}</td>
@@ -55,7 +55,7 @@ function renderMachines(){
              <button class="btn btn-sm btn-outline-secondary" ${act('hwToggle',m.id)} title="${esc(_t('what_it_is_made_of_sent_by_its_broom_age','What it is made of (sent by its Broom agent)'))}">${esc(_t('hardware','Hardware'))}</button>`
           : `<button class="btn btn-sm btn-outline-primary" ${act('regMachine',m.mac,m.ip,m.hostname)} data-owner>${esc(_t('register','Register'))}</button>`}</div></td>
      </tr>${hwOpen.has(m.id)?`<tr><td></td><td colspan="7">${hwHtml(hwData[m.id],m.id)}</td></tr>`:''}`).join('') || '<tr><td colspan=8 class="mono">'+esc(_t('no_matching_machines','no matching machines'))+'</td></tr>';
-  document.getElementById('m_count').textContent=rows.length+' machines';
+  document.getElementById('m_count').textContent=_t('n_machines','{0} machines',[rows.length]);
   mSelCount();
   document.getElementById('m_page').textContent=_t('page','Page')+' '+mPage+'/'+pages;
   const ps=document.getElementById('m_psize');if(ps)ps.value=M_PAGE===Infinity?'0':String(M_PAGE);
@@ -109,7 +109,7 @@ async function loadDispLists(){
   const px=r=>r.split('x').reduce((a,b)=>a*b,1),keep=e.value;
   e.innerHTML='<option value="">'+esc(_t('remove_the_setting','Remove the setting'))+'</option>'+Object.keys(dispRes).sort((a,b)=>px(b)-px(a))
     .map(r=>`<option value="${esc(r)}"${r===keep?' selected':''}>${esc(r.replace('x',' × '))}</option>`).join('');
-  mDispRes();grpFill('m_dgrp','Group…');}
+  mDispRes();grpFill('m_dgrp',_t('group_ellipsis','Group…'));}
 function mDispRes(){const e=document.getElementById('m_dhz'),r=v('m_dres'),keep=e.value;
   e.innerHTML=(dispRes[r]||[]).map(h=>`<option value="${esc(h)}"${String(h)===keep?' selected':''}>${esc(h)} Hz</option>`).join('');e.disabled=!r;}
 async function mDisplay(to){
@@ -126,7 +126,7 @@ async function mDisplay(to){
 // Power (power.rs): the selected machines (kept across refreshes and pages) → turn on / restart / shut down / cancel.
 const mSel=new Set();
 function mSelCount(){for(const id of [...mSel])if(!allMachines.some(m=>m.id===id))mSel.delete(id);
-  const e=document.getElementById('m_sel');if(e)e.textContent=mSel.size+' selected';}
+  const e=document.getElementById('m_sel');if(e)e.textContent=_t('n_selected','{0} selected',[mSel.size]);}
 function mSelOne(id,el){el.checked?mSel.add(id):mSel.delete(id);mSelCount();}
 function mSelAll(el){for(const m of filteredMachines())if(m.registered&&m.id!=null){el.checked?mSel.add(m.id):mSel.delete(m.id);}renderMachines();}
 async function mPower(action){
@@ -188,10 +188,11 @@ const keyOk=k=>/^[A-Z0-9]{5}(-[A-Z0-9]{5}){4}$/.test(k);
 // page only): whole key + the full activation result inline.
 function licCell(m,full){if(!m.license_tail)return '—';
   const ok=/activated successfully/i.test(m.license_result||'');
-  const badge=ok?' '+ic('ok'):licErr(m)?' <span class="badge rounded-pill text-bg-danger">error</span>':'';
-  if(!full)return `${esc(m.license_state||'')} …${esc(m.license_tail)}${badge}`;
+  const badge=ok?' '+ic('ok'):licErr(m)?' <span class="badge rounded-pill text-bg-danger">'+esc(_t('error','error'))+'</span>':'';
+  const state=m.license_state?_t(m.license_state,m.license_state):'';
+  if(!full)return `${esc(state)} …${esc(m.license_tail)}${badge}`;
   const res=m.license_result?`<div class="mono mt-1" style="white-space:pre-wrap">${esc(m.license_result)}</div>`:'';
-  return `${esc(m.license_state||'')} ${esc(m.license_key||('…'+m.license_tail))}${badge}${res}`;}
+  return `${esc(state)} ${esc(m.license_key||('…'+m.license_tail))}${badge}${res}`;}
 async function setKey(id,who){
   let k='';
   do{k=await ask(_t('windows_license_key_for','Windows license key for')+' '+who,k===''||keyOk(k)?'':KEY_RULE,k);if(k===null)return;k=k.trim().toUpperCase();}

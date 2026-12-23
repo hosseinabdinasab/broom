@@ -86,5 +86,5 @@ By contributing you agree that your contribution is licensed under the project's
 
 The web UI's languages are the files in `mgmt/static/i18n/`. To add one, copy `en.json` to `<code>.json` (the
 browser's two-letter code, e.g. `ja.json`), set `"_name"` to the language's own name and translate the values; keep
-the keys. A key left out stays English. Nothing else to change: the build ships every file there, and
-`cargo test` rejects a key the pages do not use.
+the keys. A key left out stays English. The build ships every file there, and `cargo test` rejects a key the pages
+do not use. A right-to-left language (Persian, …) also needs `dir=rtl` in `i18n.js` and the RTL rules in `app.css`.

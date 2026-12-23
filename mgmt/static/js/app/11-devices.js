@@ -4,7 +4,7 @@ const dvKey=m=>m.mac;   // selection key (new machines have no id yet)
 const imgName=id=>(dvImages.find(i=>i.id===id)||{}).name||'';
 async function loadDevices(){
   [dvAll,dvImages]=await Promise.all([j('/api/status'),j('/api/images')]);
-  await loadGroupNames();grpFill('dv_bulk_grp','(no group)',true);
+  await loadGroupNames();grpFill('dv_bulk_grp',_t('no_group','(no group)'),true);
   const bi=document.getElementById('dv_bulk_img');
   if(bi)bi.innerHTML='<option value="">('+esc(_t('global_default_image','global default image)'))+'</option>'+dvImages.map(i=>`<option value="${i.id}">${esc(i.name)}</option>`).join('');
   const keys=new Set(dvAll.map(dvKey)); [...dvSel].forEach(k=>{if(!keys.has(k))dvSel.delete(k);});
@@ -29,10 +29,10 @@ function dvRender(){
       <td class="mono" title="${esc(m.license_result||'')}">${licCell(m)}</td>
       <td style="white-space:normal">${esc(m.notes||'')}</td></tr>`).join('')
     ||'<tr><td colspan=9 class="mono">'+esc(_t('no_matching_machines','no matching machines'))+'</td></tr>';
-  document.getElementById('dv_sel').textContent=dvSel.size+' selected';
+  document.getElementById('dv_sel').textContent=_t('n_selected','{0} selected',[dvSel.size]);
   const all=document.getElementById('dv_all'); if(all)all.checked=rows.length>0&&rows.every(m=>dvSel.has(dvKey(m)));
 }
-function dvToggle(k,on){on?dvSel.add(k):dvSel.delete(k);document.getElementById('dv_sel').textContent=dvSel.size+' selected';}
+function dvToggle(k,on){on?dvSel.add(k):dvSel.delete(k);document.getElementById('dv_sel').textContent=_t('n_selected','{0} selected',[dvSel.size]);}
 function dvSelectAll(on){dvFiltered().forEach(m=>on?dvSel.add(dvKey(m)):dvSel.delete(dvKey(m)));dvRender();}
 function dvMsg(t){say(document.getElementById('dv_msg'),t);}
 const dvPicked=()=>dvAll.filter(m=>dvSel.has(dvKey(m)));
@@ -89,7 +89,7 @@ async function dvOpen(id){
       ${fld('Hostname','dd_host',`<input class="form-control form-control-sm" id="dd_host" value="${esc(m.hostname||'')}" size="12" maxlength="15">`)}
       ${fld('MAC','dd_mac',`<input class="form-control form-control-sm" id="dd_mac" value="${esc(m.mac)}" size="17">`)}
       ${fld('Fixed IP','dd_ip',`<input class="form-control form-control-sm" id="dd_ip" value="${esc(m.ip||'')}" size="12" placeholder="(none)">`)}
-      ${fld('Group','dd_grp',`<select class="form-select form-select-sm" id="dd_grp" data-change="grpNew">${grpOpts(m.grp||'','(no group)',true)}</select>`)}
+      ${fld('Group','dd_grp',`<select class="form-select form-select-sm" id="dd_grp" data-change="grpNew">${grpOpts(m.grp||'',_t('no_group','(no group)'),true)}</select>`)}
       ${fld('Default image','dd_img',`<select class="form-select form-select-sm" id="dd_img"><option value="">(${esc(_t('global_default','global default)'))}</option>${opt}</select>`)}
       ${bt.menu===false?fld('Boots','dd_boot',`<select class="form-select form-select-sm" id="dd_boot" title="${esc(_t('no_boot_menu_on_the_pcs_settings_it_boot','no boot menu on the PCs (Settings): it boots what is chosen here'))}">${bootOpt}</select>`):''}
       <div class="flex-grow-1" style="min-width:180px"><label class="form-label small mb-1" for="dd_notes">${esc(_t('notes','Notes'))}</label><input class="form-control form-control-sm" id="dd_notes" value="${esc(m.notes||'')}" maxlength="200"></div>

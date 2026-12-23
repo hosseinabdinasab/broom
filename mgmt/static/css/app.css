@@ -1,9 +1,52 @@
 /* app.css — web admin + login page, on top of Bootstrap 5 (bootstrap.min.css): only what Bootstrap has no class for. */
 
+/* Persian (and other RTL languages): Tahoma covers the Arabic script on Windows and most admin PCs. */
+html[lang=fa]{--bs-body-font-family:Tahoma,"Segoe UI",sans-serif;font-family:Tahoma,"Segoe UI",sans-serif}
+/* Technical values stay left-to-right: MACs, IPs, hashes, sizes, commands. */
+html[dir=rtl] .mono,html[dir=rtl] .font-monospace,html[dir=rtl] code,html[dir=rtl] pre,
+html[dir=rtl] input[autocomplete=username]{direction:ltr;unicode-bidi:isolate;text-align:start}
+html[dir=rtl] .table{text-align:right}
+html[dir=rtl] #sidebar .dot{margin-right:0;margin-left:6px}
+/* The status line is marked .mono for the count; Persian “سرور ·” must still read right-to-left. */
+html[dir=rtl] #sidebar .border-top.mono{direction:rtl;unicode-bidi:isolate;text-align:right}
+html[dir=rtl] #onlinecount{direction:ltr;unicode-bidi:isolate}
+html[dir=rtl] #sidebar.border-end{border-right:0!important;border-left:1px solid var(--bs-border-color)!important}
+html[dir=rtl] .offcanvas-lg.offcanvas-start{right:0;left:auto;border-left:1px solid var(--bs-border-color);border-right:0}
+html[dir=rtl] .toast-container.bottom-0.end-0{right:auto!important;left:0!important}
+html[dir=rtl] .position-absolute.top-0.end-0{right:auto!important;left:0!important}
+html[dir=rtl] .navbar-toggler{margin-left:0;margin-right:auto}
+/* Menu arrow points toward the reading start; open still turns it down. */
+html[dir=rtl] .nav-group>summary::before{transform:rotate(180deg)}
+html[dir=rtl] .nav-group[open]>summary::before{transform:rotate(90deg)}
+/* Bootstrap 5 here is the LTR stylesheet: flip the physical spacing and form bits the pages use. */
+html[dir=rtl] .ms-1{margin-left:0!important;margin-right:.25rem!important}
+html[dir=rtl] .ms-2{margin-left:0!important;margin-right:.5rem!important}
+html[dir=rtl] .ms-3{margin-left:0!important;margin-right:1rem!important}
+html[dir=rtl] .ms-4{margin-left:0!important;margin-right:1.5rem!important}
+html[dir=rtl] .me-1{margin-right:0!important;margin-left:.25rem!important}
+html[dir=rtl] .me-2{margin-right:0!important;margin-left:.5rem!important}
+html[dir=rtl] .me-auto{margin-right:0!important;margin-left:auto!important}
+html[dir=rtl] .btn-close.me-2{margin-right:0!important;margin-left:.5rem!important}
+html[dir=rtl] .ps-4{padding-left:0!important;padding-right:1.5rem!important}
+html[dir=rtl] .pe-3{padding-right:0!important;padding-left:1rem!important}
+html[dir=rtl] .text-end{text-align:left!important}
+html[dir=rtl] .form-check{padding-left:0;padding-right:1.5em}
+html[dir=rtl] .form-check .form-check-input{float:right;margin-right:-1.5em;margin-left:0}
+html[dir=rtl] .form-check-inline{padding-right:0;margin-right:0;margin-left:1rem}
+html[dir=rtl] .form-select{background-position:left .75rem center;padding-left:2.25rem;padding-right:.75rem}
+html[dir=rtl] .form-select-sm{padding-left:2rem;padding-right:.5rem;background-position:left .5rem center}
+html[dir=rtl] .modal-header .btn-close{margin:calc(-.5 * var(--bs-modal-header-padding-y,1rem)) auto calc(-.5 * var(--bs-modal-header-padding-y,1rem)) calc(-.5 * var(--bs-modal-header-padding-x,1rem))}
+@media (max-width:991.98px){
+  html[dir=rtl] .offcanvas-lg.offcanvas-start{transform:translateX(100%)}
+  html[dir=rtl] .offcanvas-lg.offcanvas-start.showing,html[dir=rtl] .offcanvas-lg.offcanvas-start.show{transform:none}
+}
+
 /* Sidebar: a fixed column from lg up (below that it is an offcanvas, index.html). */
 @media (min-width:992px){
   /* Taller menu than the window → it scrolls inside its own column (the background stays full height). */
   #sidebar{width:216px;flex-shrink:0;position:sticky;top:0;height:100vh;overflow-y:auto}
+  html[lang=fa] #sidebar{width:240px}
+  html[lang=fa] #m_pmsg{max-width:28rem}
 }
 /* Menu groups (index.html): <details> folds; the arrow turns when open. */
 .nav-group>summary{cursor:pointer;list-style:none;user-select:none}

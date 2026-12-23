@@ -5,7 +5,7 @@ async function loadTls(){if(!me.role)await loadMe();const el=document.getElement
   document.getElementById('tls_on').checked=!!t.https;
   const until=t.until?new Date(t.until*1000):null,soon=until&&until-Date.now()<30*86400e3;
   el.innerHTML=(t.listening?_t('https_on_port','{0} HTTPS on port {1}',[ic('ok'),esc(t.port)]):_t('https_is_not_running_port_taken_see_logs','{0} HTTPS is not running (port {1} taken? see Logs) — the web admin is on plain HTTP',[ic('err'),esc(t.port)]))
-    +`<br>${t.kind==='uploaded'?esc(_t('your_certificate','Your certificate')):'Self-signed certificate'+(t.names?.length?' for '+esc(t.names.join(', ')):'')}`
+    +`<br>${t.kind==='uploaded'?esc(_t('your_certificate','Your certificate')):esc(_t('self_signed_certificate','Self-signed certificate'))+(t.names?.length?' '+esc(_t('for','for'))+' '+esc(t.names.join(', ')):'')}`
     +(until?` · valid until <span class="${soon?'text-danger fw-semibold':''}">${esc(until.toLocaleDateString())}</span>${t.kind!=='uploaded'?' ('+esc(_t('renewed_by_itself','renewed by itself)')):''}`:'')
     +`<br>SHA-256 <span class="mono" style="word-break:break-all">${esc(fpFmt(t.sha256))}</span>`;}
 async function tlsOn(el){const on=el.checked;
