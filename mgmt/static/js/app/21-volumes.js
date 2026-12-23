@@ -4,7 +4,7 @@ const volFree=s=>s?gbs(Math.max(0,s.total-s.used))+' free':'?';
 // The broom disks (Images / Games pages): the pickers for a new image / games disk, shown once there is a second one.
 async function loadVols(){try{vols=await j('/api/volumes');}catch(e){return;}
   const up=vols.volumes.filter(x=>x.mounted);
-  const opts=`<option value="">${esc(_t('broom_folder','broom folder'))} (${volFree(vols.home&&vols.home.space)})</option>`
+  const opts=`<option value="">${esc(_t('by_priority_list','By the priority list'))}</option><option value="home">${esc(_t('broom_folder','broom folder'))} (${volFree(vols.home&&vols.home.space)})</option>`
     +up.map(x=>`<option value="${esc(x.id)}">${esc(x.id)} (${volFree(x.space)})</option>`).join('');
   for(const id of ['up_vol','gm_vol']){const s=document.getElementById(id);if(s)s.innerHTML=opts;}
   document.querySelectorAll('.vol-pick').forEach(e=>e.hidden=!up.length);}
@@ -22,7 +22,7 @@ async function volMove(kind,name,cur,el){const to=el.value,what=(kind==='image'?
 // Server page → Disks: every disk of the server, broom's disks, format a free one / add a mounted folder.
 async function loadServerDisks(){const el=document.getElementById('b_disks');if(!el)return;
   let r;try{r=await j('/api/volumes?disks=1');}catch(e){el.textContent='✗ '+e.message;return;}
-  vols=r;
+  vols=r;renderPriority(r);
   const sp=s=>s?`${gbs(s.used)} used of ${gbs(s.total)}`:'not mounted';
   const on=x=>[...x.images.map(n=>'image '+n),...x.games.map(n=>'iSCSI disk '+n)].join(', ');
   const vrows=`<tr><td><b>${esc(_t('broom_folder','broom folder'))}</b></td><td class="mono">${esc(r.home.path)}</td><td class="mono">${sp(r.home.space)}</td><td>${esc(_t('everything_not_on_another_disk','everything not on another disk'))}</td><td></td></tr>`

@@ -31,7 +31,7 @@ async function loadBench(){
   loadBenchHist();
 }
 // Server page: live load + disk health ("res" SSE), iSCSI now, and its alert / RAM-reserve settings.
-function loadServer(){loadIscsi();if(lastRes)showRes(lastRes);loadCafe();drawCharts();loadServices();loadServerDisks();
+function loadServer(){loadIscsi();if(lastRes)showRes(lastRes);loadCafe();drawCharts();loadServices();
   if(!svcTimer)svcTimer=setInterval(()=>{if(curPage!=='server'){clearInterval(svcTimer);svcTimer=null;return;}loadServices();},10000);}
 // Services (sysmon.rs /api/server/status): each one up or down, refreshed every 10 s while the page is open.
 let svcTimer=null;

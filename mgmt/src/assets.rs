@@ -69,6 +69,7 @@ assets!(
     "static/page-maintenance.html",
     "static/page-diagnostics.html",
     "static/page-windows.html",
+    "static/page-disks.html",
     "static/page-logs.html",
     "ipxe/snponly.efi",
     "ipxe/undionly.kpxe",

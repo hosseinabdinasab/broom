@@ -70,7 +70,7 @@ their own layer over it. Every boot resets to `base ← drivers ← fresh child`
     The Diskless page shows what is missing and an owner installs it with **Install** (it detects apt, dnf or yum and
     runs the command as root). The VM's disk comes from Broom's own daemon over a Unix socket and *Add hardware*'s job
     over HTTP, so no `open-iscsi` and no `ntfs-3g`.
-  - **Formatting a server disk** (*Server → Disks*): `mkfs.xfs` (package `xfsprogs`) for XFS with reflink; without it
+  - **Formatting a server disk** (*Disks* page): `mkfs.xfs` (package `xfsprogs`) for XFS with reflink; without it
     the disk is formatted ext4, where versions do not share their data. The Server packages card on the Diskless page
     installs it too, and the format result says when a disk came out ext4.
 
@@ -585,7 +585,7 @@ once, in the log and at the top of the admin pages, that its admin moved (its fi
 ├── images/<name>/   # image.img = the golden (raw, sparse)
 ├── storage/         # image versions (hard links; on XFS / btrfs they share their common data)
 ├── games/<name>/    # iSCSI disks
-├── disks/<id>/      # other server disks Broom formatted / mounted (Server → Disks)
+├── disks/<id>/      # other server disks Broom formatted / mounted (Disks page)
 ├── diag/            # hardware diagnostics: each run and its report, as received
 ├── tftp/            # boot files, rebuilt by Publish
 └── work/            # scratch
@@ -599,7 +599,7 @@ guest password), `images/` + `storage/` together while no publish runs (`rsync -
 files back, start. A copy does not keep the data versions share: press **Dedup** on each image's versions after a
 restore.
 
-**Server disks for images:** Server → Disks formats a free disk XFS with reflink (ext4 without `mkfs.xfs`), or adds
+**Server disks for images:** The Disks page formats a free disk XFS with reflink (ext4 without `mkfs.xfs`), or adds
 a folder you mounted. Versions share their data on XFS with reflink or btrfs, not on ext4 (e.g. a server's own ext4
 disk): keep the images on a disk formatted here.
 

@@ -117,3 +117,70 @@ fn first_disk_of_the_list_with_room_is_picked() {
     let e = super::pick(&ids(&["full", "off"]), 5, space).unwrap_err();
     assert!(e.contains("full") && e.contains("off"), "{e}");
 }
+
+// ---------- a server upgraded from before the lists ----------
+
+fn state() -> crate::SharedState {
+    std::sync::Arc::new(crate::AppState {
+        db: crate::db::open(":memory:").unwrap(),
+        jobs: Default::default(),
+        job_tx: tokio::sync::broadcast::channel(8).0,
+        versions_lock: Default::default(),
+        net: Default::default(),
+        pxe_seen: Default::default(),
+        pxe_ip: Default::default(),
+        not_reset: Default::default(),
+        ssd_low: Default::default(),
+    })
+}
+
+/// Without "disk_priority" (every server before the lists), or with it empty or damaged, nothing changes: new items go
+/// to broom's own folder, and a disk named at creation is still the one used.
+#[test]
+fn a_server_without_lists_behaves_as_before() {
+    let st = state();
+    for kind in ["image", "games", "golden"] {
+        assert_eq!(
+            super::choose(&st, kind, None),
+            Ok(None),
+            "{kind}: no setting"
+        );
+        assert_eq!(
+            super::choose(&st, kind, Some("")),
+            Ok(None),
+            "{kind}: empty choice"
+        );
+        assert_eq!(
+            super::choose(&st, kind, Some("home")),
+            Ok(None),
+            "{kind}: home"
+        );
+        assert_eq!(
+            super::choose(&st, kind, Some("d1")),
+            Ok(Some("d1".into())),
+            "{kind}: named"
+        );
+    }
+    st.db.set_config("disk_priority", "{}").unwrap();
+    assert_eq!(super::choose(&st, "image", None), Ok(None));
+    st.db
+        .set_config("disk_priority", "{\"image\": []}")
+        .unwrap();
+    assert_eq!(super::choose(&st, "image", None), Ok(None));
+    st.db.set_config("disk_priority", "not json").unwrap();
+    assert_eq!(super::choose(&st, "image", None), Ok(None));
+}
+
+/// A list names a disk that is gone: refused, with the list in the message — never a silent fallback to home.
+#[test]
+fn a_list_with_no_usable_disk_is_refused() {
+    let st = state();
+    st.db
+        .set_config("disk_priority", "{\"games\": [\"gone\"]}")
+        .unwrap();
+    let e = super::choose(&st, "games", None).unwrap_err();
+    assert!(e.contains("gone"), "{e}");
+    // the other kinds are not affected, and a disk named at creation wins over the list
+    assert_eq!(super::choose(&st, "image", None), Ok(None));
+    assert_eq!(super::choose(&st, "games", Some("home")), Ok(None));
+}
