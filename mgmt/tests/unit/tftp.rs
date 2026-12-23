@@ -88,6 +88,12 @@ fn autoexec_chains_the_menu() {
             s.contains("chain http://10.0.0.12/boot.ipxe?mac=${net0/mac}&ip=${net0/ip}"),
             "{name}"
         );
+        assert!(
+            s.contains("NIC driver: FOUND")
+                && s.contains("sleep 8 ||")
+                && s.contains("Downloading boot menu..."),
+            "{name}: the boot screen says whether iPXE opened the card, and whether the menu downloaded"
+        );
     }
 }
 
@@ -100,7 +106,9 @@ fn autoexec_without_a_shell_when_the_pcs_have_no_menu() {
         "chain --autofree http://10.0.0.12/boot.ipxe?mac=${net0/mac}&ip=${net0/ip} ||\n"
     ));
     assert!(!s.contains("shell") && s.ends_with("sleep 5 ||\ngoto net\n"));
-    assert!(super::autoexec(Ipv4Addr::new(10, 0, 0, 12), true).ends_with("|| shell\n"));
+    assert!(s.contains("NIC driver: FOUND") && s.contains("/api/bootlog?"));
+    let menu = super::autoexec(Ipv4Addr::new(10, 0, 0, 12), true);
+    assert!(menu.contains("|| echo Boot menu download failed\n") && menu.ends_with("shell\n"));
 }
 
 #[tokio::test]

@@ -798,7 +798,7 @@ pub(crate) fn nocloud_user_data(srv: &str) -> String {
 fn boot_script(body: &str, what: &str) -> String {
     const UNHOOK: &str = "sanunhook --drive 0x80 ||\nsanunhook --drive 0x81 ||\n";
     format!(
-        "#!ipxe\n{UNHOOK}{body}\n:failed\n{UNHOOK}echo Could not boot {what} from the server\nsleep 5\n\
+        "#!ipxe\n{UNHOOK}echo Attaching server disk...\necho If the disk attaches, Windows starts and this screen goes away\n{body}\n:failed\n{UNHOOK}echo Server disk not attached\necho Could not boot {what} from the server\nsleep 8\n\
          chain /boot.ipxe?mac=${{net0/mac}}&ip=${{net0/ip}}\n"
     )
 }

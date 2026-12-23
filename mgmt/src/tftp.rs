@@ -126,15 +126,23 @@ fn autoexec(server: Ipv4Addr, menu: bool) -> String {
             "#!ipxe\n\
              :net\n\
              isset ${{net0/ip}} && ifopen net0 || ifconf -c dhcp || ifconf -c dhcp || goto wait\n\
+             {nic}\
+             echo Downloading boot menu...\n\
              chain --autofree http://{server}/boot.ipxe?mac=${{net0/mac}}&ip=${{net0/ip}} ||\n\
              :wait\n\
              echo Broom: nothing booted (no answer from the network or the server) - trying again\n\
              sleep 5 ||\n\
-             goto net\n"
+             goto net\n",
+            nic = crate::boot::NIC_STATUS
         );
     }
     format!(
-        "#!ipxe\nisset ${{net0/ip}} && ifopen net0 || ifconf -c dhcp || ifconf -c dhcp || shell\nchain http://{server}/boot.ipxe?mac=${{net0/mac}}&ip=${{net0/ip}} || shell\n"
+        "#!ipxe\nisset ${{net0/ip}} && ifopen net0 || ifconf -c dhcp || ifconf -c dhcp || shell\n\
+         {nic}\
+         echo Downloading boot menu...\n\
+         chain http://{server}/boot.ipxe?mac=${{net0/mac}}&ip=${{net0/ip}} || echo Boot menu download failed\n\
+         shell\n",
+        nic = crate::boot::NIC_STATUS
     )
 }
 

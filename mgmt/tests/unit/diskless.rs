@@ -366,17 +366,21 @@ fn boot_scripts_let_their_drives_go() {
     let s = boot_script("sanboot --drive 0x80 x || goto failed", "w11");
     let lines: Vec<&str> = s.lines().collect();
     assert_eq!(
-        lines[..4],
+        &lines[..3],
         [
             "#!ipxe",
             "sanunhook --drive 0x80 ||",
-            "sanunhook --drive 0x81 ||",
-            "sanboot --drive 0x80 x || goto failed"
+            "sanunhook --drive 0x81 ||"
         ]
     );
+    assert!(
+        lines.contains(&"sanboot --drive 0x80 x || goto failed"),
+        "{s}"
+    );
+    assert!(s.contains("echo Attaching server disk...\n"), "{s}");
     let failed = s.split(":failed\n").nth(1).unwrap();
     assert!(failed.starts_with(
-        "sanunhook --drive 0x80 ||\nsanunhook --drive 0x81 ||\necho Could not boot w11"
+        "sanunhook --drive 0x80 ||\nsanunhook --drive 0x81 ||\necho Server disk not attached\necho Could not boot w11"
     ));
     assert!(failed.ends_with("chain /boot.ipxe?mac=${net0/mac}&ip=${net0/ip}\n"));
 }

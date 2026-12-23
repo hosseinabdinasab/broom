@@ -1,7 +1,37 @@
 use super::{
-    ASK_AGAIN, LOCAL, LOCAL_S, MenuImage, PAUSE, bios_drive, boot_script, grant, granted,
-    linux_share_gb, menu_script, pick, take_local, told,
+    ASK_AGAIN, LOCAL, LOCAL_S, MenuImage, NIC_STATUS, PAUSE, bios_drive, boot_script, grant,
+    granted, linux_share_gb, menu_script, pick, take_local, told, with_download_status,
 };
+
+#[test]
+fn boot_screen_says_whether_the_card_and_the_files_were_found() {
+    assert!(NIC_STATUS.is_ascii());
+    assert!(NIC_STATUS.contains("NIC driver: FOUND"));
+    assert!(NIC_STATUS.contains("NIC driver: NOT FOUND"));
+    assert!(NIC_STATUS.contains("sleep 8 ||"));
+    assert!(NIC_STATUS.contains("/api/bootlog?"));
+    assert!(NIC_STATUS.contains("imgfree broomlog ||"));
+    assert!(NIC_STATUS.contains("SUBSYS_${pci/${net0/busloc}.44.2}${pci/${net0/busloc}.46.2}"));
+    assert!(NIC_STATUS.contains("--timeout 5000"));
+    assert!(
+        !NIC_STATUS.contains("pciscan"),
+        "legacy BIOS iPXE has no pciscan"
+    );
+    let s = with_download_status(
+        "kernel http://${broom-srv}/tftp/broom-stage/vmlinuz\n\
+         initrd http://${broom-srv}/tftp/broom-stage/stage.img\n\
+         boot",
+    );
+    assert!(s.contains("echo Downloading boot kernel...\n"));
+    assert!(s.contains("echo Boot kernel downloaded\n"));
+    assert!(s.contains("echo Downloading boot image...\n"));
+    assert!(s.contains("echo Boot image downloaded\n"));
+    assert!(s.contains("echo Boot files are ready. This screen stays 5 seconds\n"));
+    assert!(s.contains("boot || goto dlfail\n"));
+    assert!(s.contains("echo Boot file download failed\n"));
+    let already = "kernel http://x || goto failed\nboot || goto failed\n";
+    assert_eq!(with_download_status(already), already);
+}
 
 #[test]
 fn linux_share() {

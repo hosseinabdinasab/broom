@@ -162,6 +162,14 @@ drivers must be HVCI-compatible (e.g. VMware: use `e1000e`, not `e1000`).
 **Legacy BIOS (CSM):** nothing to switch on: BIOS PCs get their own iPXE and boot the same goldens, the Broom SSD
 laid out as MBR. A Windows golden prepped by an older version boots UEFI PCs only: run the prep command again.
 
+**Boot screen.** After iPXE opens the network card, the PC says whether iPXE itself found that card
+(`NIC driver: FOUND` and the chip name, or `NOT FOUND`) and, for a PCI card, its vendor and device. That is the
+iPXE driver (`snp` or `undi`), not the Windows driver. The same line is written on **Logs** as `boot screen`.
+The screen stays a few seconds, then says whether the boot menu and the boot files downloaded. A diskless PC
+also says whether the server disk attached. The Windows stage then says on its own screen whether the Linux
+driver bound to the card and whether each driver package downloaded. Those stage lines reach the PCs with the
+next stage bundle: publish the image again after an upgrade.
+
 ## Adding a golden
 
 Upload the powered-off VM folder (only `.vmx` / `.vmdk` are sent, in parallel chunks with retry), or a single
