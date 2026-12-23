@@ -90,3 +90,30 @@ fn copy_keeps_hard_links_and_holes() {
     assert!(!di.exists() && std::fs::symlink_metadata(d.join("link")).is_err());
     let _ = std::fs::remove_dir_all(&d);
 }
+
+// ---------- priority lists ----------
+
+#[test]
+fn first_disk_of_the_list_with_room_is_picked() {
+    let ids = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+    // (free, total) in bytes, per disk; "off" is not mounted
+    let space = |id: &str| match id {
+        "full" => Some((4 << 30, 100 << 30)),
+        "tiny" => Some((900 << 20, 2 << 30)),
+        "a" => Some((50 << 30, 100 << 30)),
+        "b" => Some((90 << 30, 100 << 30)),
+        _ => None,
+    };
+    assert_eq!(super::pick(&[], 5, space), Ok(None));
+    assert_eq!(
+        super::pick(&ids(&["a", "b"]), 5, space),
+        Ok(Some("a".into()))
+    );
+    // over the reserve / under 1 GB / not mounted are passed over, in order
+    assert_eq!(
+        super::pick(&ids(&["off", "full", "tiny", "b", "a"]), 5, space),
+        Ok(Some("b".into()))
+    );
+    let e = super::pick(&ids(&["full", "off"]), 5, space).unwrap_err();
+    assert!(e.contains("full") && e.contains("off"), "{e}");
+}

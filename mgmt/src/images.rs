@@ -115,7 +115,8 @@ async fn create(
     // One folder per image under the binary's directory (on another broom disk: a link to its folder there). Never
     // into an existing image's folder: the row insert below refuses a taken name.
     if st.db.image_by_name(&b.name).map_err(ise)?.is_none() {
-        crate::volumes::create_on(&st, b.volume.as_deref(), "image", &b.name).map_err(bad)?;
+        let disk = crate::volumes::choose(&st, "image", b.volume.as_deref()).map_err(bad)?;
+        crate::volumes::create_on(&st, disk.as_deref(), "image", &b.name).map_err(bad)?;
     }
     std::fs::create_dir_all(crate::images_dir().join(&b.name))
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
