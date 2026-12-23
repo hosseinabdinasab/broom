@@ -2,6 +2,8 @@
 
 # Broom — open-source diskless boot server for Windows 11 & Linux
 
+[English](README.md) · [فارسی](README.fa.md)
+
 [![Release](https://img.shields.io/github/v/release/semi-system/broom)](https://github.com/semi-system/broom/releases/latest)
 [![License](https://img.shields.io/github/license/semi-system/broom)](LICENSE)
 
