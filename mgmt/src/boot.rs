@@ -352,6 +352,7 @@ fn bootlog_text(s: Option<&String>, max: usize) -> String {
 
 /// GET /api/bootlog — the PC's iPXE reports what its boot screen showed. Public: iPXE has no session.
 /// The line is the one the Logs page lists. A bad MAC is ignored.
+#[utoipa::path(get, path = "/api/bootlog", tag = "Boot", params(("mac" = Option<String>, Query), ("ip" = Option<String>, Query), ("chip" = Option<String>, Query), ("bus" = Option<String>, Query), ("ven" = Option<String>, Query), ("dev" = Option<String>, Query)), responses((status = 200, body = String, content_type = "text/plain")))]
 pub async fn bootlog(
     axum::extract::ConnectInfo(peer): axum::extract::ConnectInfo<std::net::SocketAddr>,
     Query(q): Q,
@@ -1221,7 +1222,7 @@ fn boot_script(
 
 /// This module's routes for the OpenAPI document (openapi.rs).
 #[derive(utoipa::OpenApi)]
-#[openapi(paths(render, start, capture, diskless, maint, local))]
+#[openapi(paths(render, start, capture, diskless, maint, local, bootlog))]
 struct Api;
 
 pub(crate) fn openapi() -> utoipa::openapi::OpenApi {
