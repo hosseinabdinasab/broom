@@ -550,6 +550,8 @@
   "disk_missing": "chưa mount",
   "free_space": "trống {0}",
   "machines_writeback": "Writeback của máy",
+  "session_writes_gb": "Dung lượng ghi mỗi phiên, GB (diskless)",
+  "general_limit": "mặc định: {0}",
   "power": "Nguồn",
   "preload_off": "Preload: tắt",
   "preload_on": "Preload: bật",

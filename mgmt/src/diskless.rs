@@ -257,6 +257,7 @@ fn configs(st: &SharedState) -> Result<Vec<golden::Config>, String> {
     let all = st.db.machines().map_err(|e| e.to_string())?;
     // (most bytes one machine may hold per disk and session, % of the drive kept free): see "room" below.
     let room = (pc_gb(st) << 30, free_pct(st));
+    let limits = group_limits(st);
     let mut out = Vec::new();
     for g in goldens(st) {
         let path = golden_img(st, &g.name)?;
@@ -300,6 +301,7 @@ fn configs(st: &SharedState) -> Result<Vec<golden::Config>, String> {
                     ip: m.ip.clone().unwrap_or_default(),
                 })
                 .collect(),
+            machine_max: machine_max(&limits, &targets_of(&g, &all)),
             games: false,
             session_max: room.0,
             free_pct: room.1,
@@ -320,6 +322,11 @@ fn configs(st: &SharedState) -> Result<Vec<golden::Config>, String> {
         if machines.is_empty() {
             continue;
         }
+        let sel: Vec<&Machine> = dl
+            .iter()
+            .filter(|m| for_group(&groups, m.grp.as_deref()))
+            .copied()
+            .collect();
         out.push(golden::Config {
             dir: wb
                 .join(format!(".games-{}", c.name))
@@ -327,6 +334,7 @@ fn configs(st: &SharedState) -> Result<Vec<golden::Config>, String> {
                 .into(),
             disk: c,
             machines,
+            machine_max: machine_max(&limits, &sel),
             games: true,
             session_max: room.0,
             free_pct: room.1,
@@ -2365,6 +2373,102 @@ const FREE_PCT_KEY: &str = "diskless_free_pct";
 const FREE_PCT_DEFAULT: u8 = 5;
 /// Largest per-machine limit that can be set (GB).
 pub(crate) const PC_GB_MAX: u64 = 100_000;
+
+// ---- a group's own limit on a session's writes (config `session_limit_groups`: group → GB, 0 = none) ----
+
+const LIMITS_KEY: &str = "session_limit_groups";
+
+pub(crate) fn group_limits(st: &SharedState) -> std::collections::BTreeMap<String, u64> {
+    serde_json::from_str(&st.db.get_config(LIMITS_KEY, "{}")).unwrap_or_default()
+}
+
+/// The GB limit of group `grp` (names compare without case); None = it has none: the general limit applies.
+pub(crate) fn limit_of(
+    l: &std::collections::BTreeMap<String, u64>,
+    grp: Option<&str>,
+) -> Option<u64> {
+    let g = grp?;
+    l.iter()
+        .find(|(k, _)| k.eq_ignore_ascii_case(g))
+        .map(|(_, n)| *n)
+}
+
+/// A group was renamed (`to`) or deleted (None): its limit follows or goes.
+pub(crate) fn rename_limit(
+    l: &mut std::collections::BTreeMap<String, u64>,
+    from: &str,
+    to: Option<&str>,
+) {
+    let Some(key) = l.keys().find(|k| k.eq_ignore_ascii_case(from)).cloned() else {
+        return;
+    };
+    let n = l.remove(&key).unwrap_or(0);
+    if let Some(to) = to {
+        l.insert(to.to_string(), n);
+    }
+}
+
+/// What was typed: "" = the general limit; else a number of GB.
+pub(crate) fn parse_limit(s: &str) -> Result<Option<u64>, String> {
+    let s = s.trim();
+    if s.is_empty() {
+        return Ok(None);
+    }
+    s.parse::<u64>()
+        .ok()
+        .filter(|g| *g <= PC_GB_MAX)
+        .map(Some)
+        .ok_or_else(|| {
+            format!("a limit is a number of GB, at most {PC_GB_MAX} (or empty: the general limit)")
+        })
+}
+
+pub(crate) fn set_group_limit(
+    st: &SharedState,
+    group: &str,
+    gb: Option<u64>,
+) -> Result<(), String> {
+    crate::db::edit_json(
+        &*st.db,
+        LIMITS_KEY,
+        |l: &mut std::collections::BTreeMap<String, u64>| {
+            rename_limit(l, group, None);
+            if let Some(n) = gb {
+                l.insert(group.to_string(), n);
+            }
+            Ok::<(), String>(())
+        },
+    )?
+}
+
+pub(crate) fn rename_group_limit(
+    st: &SharedState,
+    from: &str,
+    to: Option<&str>,
+) -> Result<(), String> {
+    crate::db::edit_json(
+        &*st.db,
+        LIMITS_KEY,
+        |l: &mut std::collections::BTreeMap<String, u64>| {
+            rename_limit(l, from, to);
+            Ok::<(), String>(())
+        },
+    )?
+}
+
+/// Each machine's own limit (mac, 12 hex digits → bytes) where its group has one.
+fn machine_max(
+    limits: &std::collections::BTreeMap<String, u64>,
+    machines: &[&Machine],
+) -> std::collections::BTreeMap<String, u64> {
+    machines
+        .iter()
+        .filter_map(|m| {
+            let n = limit_of(limits, m.grp.as_deref())?;
+            Some((crate::iscsid::golden::mac12(&m.mac)?, n << 30))
+        })
+        .collect()
+}
 
 /// The most one machine may write to one disk in one session, GB (0 = no limit of its own).
 pub(crate) fn pc_gb(st: &SharedState) -> u64 {

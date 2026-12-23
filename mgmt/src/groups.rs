@@ -49,6 +49,7 @@ fn rename_everywhere(st: &SharedState, from: &str, to: Option<&str>) -> Result<(
         edit_names(st, key, |v| *v = swap(v, from, to))?;
     }
     crate::pins::rename_group(st, from, to)?; // the versions it is held on follow it
+    crate::diskless::rename_group_limit(st, from, to).map_err(ise)?; // and its limit on a session's writes
     rename_new_machines(st, from, to)
 }
 
@@ -161,6 +162,8 @@ async fn list(State(st): State<SharedState>) -> Json<serde_json::Value> {
         "groups": all(&st), "machines": machines, "images": images, "disks": disks, "drivers": drivers,
         "goldens": goldens,
         "hide_disks": crate::disks::hidden_groups(&st),
+        "session_limits": crate::diskless::group_limits(&st),
+        "session_default_gb": crate::diskless::pc_gb(&st),
         "new_machines": crate::machines::new_group(&st),
     }))
 }
@@ -466,6 +469,10 @@ struct SetBody {
     /// Diskless golden names its machines boot; None = unchanged (a client that doesn't know them).
     #[serde(default)]
     goldens: Option<Vec<String>>,
+    /// Most GB one of its machines may write in a session (diskless): "" = the general limit, "0" = none; None =
+    /// unchanged.
+    #[serde(default)]
+    session_gb: Option<String>,
     /// The version it gets of a golden ("g<name>") / iSCSI disk ("d<name>"): a number holds it there, null = the
     /// newest (pins.rs). Ones not listed are unchanged.
     #[serde(default)]
@@ -513,6 +520,10 @@ async fn set(
             }
         };
         apply(&st2, &f, &machine, b.allow_all)?;
+        if let Some(s) = &b.session_gb {
+            let gb = crate::diskless::parse_limit(s).map_err(bad)?;
+            crate::diskless::set_group_limit(&st2, &n2, gb).map_err(ise)?;
+        }
         if let Some(on) = b.hide_disks {
             edit_names(&st2, "hide_disks_groups", |v| {
                 *v = swap(v, &n2, None);

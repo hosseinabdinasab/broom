@@ -550,6 +550,8 @@
   "disk_missing": "not mounted",
   "free_space": "{0} free",
   "machines_writeback": "Machines' writeback",
+  "session_writes_gb": "Session writes, GB (diskless)",
+  "general_limit": "general: {0}",
   "power": "Power",
   "preload_off": "Preload: off",
   "preload_on": "Preload: on",

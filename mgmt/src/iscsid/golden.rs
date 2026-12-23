@@ -58,6 +58,14 @@ pub struct Config {
     /// The drive of the machines' layers keeps this % free (0 = no reserve): overlay::Limit.free_pct.
     #[serde(default)]
     pub free_pct: u8,
+    /// A machine's own limit (mac, 12 hex digits → bytes; 0 = none) in place of `session_max`: its group's.
+    #[serde(default)]
+    pub machine_max: std::collections::BTreeMap<String, u64>,
+}
+
+/// Most bytes machine `mac` (12 hex digits) may write in a session.
+pub fn session_limit(c: &Config, mac: &str) -> u64 {
+    c.machine_max.get(mac).copied().unwrap_or(c.session_max)
 }
 
 /// The family `c`'s disk lives in.
@@ -317,7 +325,7 @@ pub fn attach(iqn: &str, peer: &str) -> Result<View, String> {
         if st.session.is_none() {
             // What this machine writes stays on the server until its next boot: within its room (overlay::Limit).
             let limit = super::overlay::Limit {
-                max: c.session_max,
+                max: session_limit(&c, &mac),
                 free_pct: c.free_pct,
                 dir: dir.clone(),
             };
