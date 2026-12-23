@@ -252,7 +252,7 @@ journalctl -u bootrom-mgmt -f            # توکن یک‌بارهٔ راه‌�
 
 ## داده، پشتیبان
 
-```
+```text
 /opt/bootrom/
 ├── bootrom-mgmt     # باینری
 ├── bootrom.db       # پیکربندی، حساب‌ها، ماشین‌ها، کلید مجوز، ایمیج‌ها (SQLite)
@@ -304,7 +304,7 @@ journalctl -u bootrom-mgmt -f            # توکن یک‌بارهٔ راه‌�
   ```
 - ‏CI (`.github/workflows/build.yml`) آزمایش می‌کند، باینری ایستا، کمک‌کننده‌های Windows و بستهٔ استیج را می‌سازد، و هر push به `main` را منتشر می‌کند.
 
-```
+```text
 mgmt/
 ├── src/        # سرور: منوی بوت، ایمیج، انتشار، گرفتن، dhcp / tftp / iscsi، winstage + vhdx، ریموت، احراز هویت
 │   ├── iscsid/ # دیمون هدف iSCSI
