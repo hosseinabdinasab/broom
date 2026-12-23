@@ -184,3 +184,112 @@ fn a_list_with_no_usable_disk_is_refused() {
     assert_eq!(super::choose(&st, "image", None), Ok(None));
     assert_eq!(super::choose(&st, "games", Some("home")), Ok(None));
 }
+
+// ---------- machine layers and ISOs on other disks ----------
+
+fn temp(name: &str) -> std::path::PathBuf {
+    let d = std::env::temp_dir().join(format!("broom-vol-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&d);
+    std::fs::create_dir_all(&d).unwrap();
+    d
+}
+
+/// A state with one folder disk "v1" and the lists given.
+fn state_with(disk: &std::path::Path, lists: &str) -> crate::SharedState {
+    let st = state();
+    st.db
+        .set_config(
+            "volumes",
+            &format!("[{{\"id\":\"v1\",\"path\":{:?}}}]", disk),
+        )
+        .unwrap();
+    st.db.set_config("disk_priority", lists).unwrap();
+    st
+}
+
+#[test]
+fn a_new_machines_layers_go_to_the_first_disk_with_room() {
+    let (root, disk) = (temp("wb"), temp("disk"));
+    let wb = root.join("diskless");
+    let at = wb.join("win11").join("aabbccddeeff");
+    let st = state_with(&disk, "{\"writeback\": [\"v1\"]}");
+    super::place_layers(&st, &wb, &at).unwrap();
+    let to = disk.join("diskless/win11/aabbccddeeff");
+    assert_eq!(std::fs::read_link(&at).unwrap(), to);
+    assert!(to.is_dir());
+    // the folder is there now: asked again, nothing changes (a machine keeps its disk)
+    super::place_layers(&st, &wb, &at).unwrap();
+    assert_eq!(std::fs::read_link(&at).unwrap(), to);
+}
+
+/// A server upgraded from before the lists: no list, no link, the folder is left for the daemon to make as always.
+#[test]
+fn without_a_writeback_list_nothing_is_placed() {
+    let (root, disk) = (temp("wb0"), temp("disk0"));
+    let wb = root.join("diskless");
+    let at = wb.join("win11").join("aabbccddeeff");
+    for lists in ["{}", "{\"writeback\": []}", "{\"image\": [\"v1\"]}"] {
+        let st = state_with(&disk, lists);
+        super::place_layers(&st, &wb, &at).unwrap();
+        assert!(std::fs::symlink_metadata(&at).is_err(), "{lists}");
+    }
+    // and a folder made by an older version stays as it is, whatever the list says
+    std::fs::create_dir_all(&at).unwrap();
+    let st = state_with(&disk, "{\"writeback\": [\"v1\"]}");
+    super::place_layers(&st, &wb, &at).unwrap();
+    assert!(
+        !std::fs::symlink_metadata(&at)
+            .unwrap()
+            .file_type()
+            .is_symlink()
+    );
+}
+
+/// Deleting a machine, or a golden with its machines, must take what is on the other disk too.
+#[test]
+fn removing_layers_follows_the_links() {
+    let (root, disk) = (temp("rm"), temp("rmdisk"));
+    let wb = root.join("diskless");
+    let (a, b) = (wb.join("g").join("m1"), wb.join("g").join("m2"));
+    let st = state_with(&disk, "{\"writeback\": [\"v1\"]}");
+    super::place_layers(&st, &wb, &a).unwrap();
+    super::place_layers(&st, &wb, &b).unwrap();
+    std::fs::write(disk.join("diskless/g/m1/session.ovl"), b"x").unwrap();
+    std::fs::write(disk.join("diskless/g/m2/session.ovl"), b"x").unwrap();
+
+    // one machine: the folder and what it holds (what the daemon's forget does)
+    super::remove_tree(&a).unwrap();
+    assert!(std::fs::symlink_metadata(&a).is_err() && !disk.join("diskless/g/m1").exists());
+    // the whole golden: the plain remove_tree would drop the links and leave m2 on the disk
+    let leaked = temp("leak");
+    std::os::unix::fs::symlink(disk.join("diskless/g/m2"), leaked.join("m2")).unwrap();
+    super::remove_tree(&leaked).unwrap();
+    assert!(
+        disk.join("diskless/g/m2/session.ovl").exists(),
+        "the premise: remove_tree on the parent leaves it"
+    );
+    super::remove_tree_deep(&wb.join("g")).unwrap();
+    assert!(!disk.join("diskless/g/m2").exists());
+    assert!(!wb.join("g").exists());
+}
+
+#[test]
+fn an_iso_on_a_disk_goes_with_its_link() {
+    let (lib, disk) = (temp("iso"), temp("isodisk"));
+    std::fs::create_dir_all(disk.join("isos")).unwrap();
+    std::fs::write(disk.join("isos/x.iso"), b"iso").unwrap();
+    std::os::unix::fs::symlink(disk.join("isos/x.iso"), lib.join("x.iso")).unwrap();
+    std::fs::write(lib.join("plain.iso"), b"iso").unwrap();
+    super::remove_file_link(&lib.join("x.iso")).unwrap();
+    super::remove_file_link(&lib.join("plain.iso")).unwrap();
+    assert!(
+        !disk.join("isos/x.iso").exists()
+            && !lib.join("x.iso").exists()
+            && !lib.join("plain.iso").exists()
+    );
+    // the upload may be in the library's folder or on any disk
+    let st = state_with(&disk, "{}");
+    let dirs = super::iso_upload_dirs(&st, &lib, "x.iso");
+    assert_eq!(dirs[0], lib.join(".upload/x.iso"));
+    assert_eq!(dirs[1], disk.join("isos/.upload/x.iso"));
+}

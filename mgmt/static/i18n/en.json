@@ -549,6 +549,7 @@
   "server_disks": "Server disks",
   "disk_missing": "not mounted",
   "free_space": "{0} free",
+  "machines_writeback": "Machines' writeback",
   "power": "Power",
   "preload_off": "Preload: off",
   "preload_on": "Preload: on",

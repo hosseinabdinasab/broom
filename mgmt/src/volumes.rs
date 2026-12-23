@@ -701,7 +701,7 @@ fn move_blocking(st: &SharedState, kind: &str, name: &str, to: Option<&str>) -> 
 // nothing moves by itself afterwards.
 
 /// The kinds that have a list: images, iSCSI games disks, diskless goldens.
-const PRIORITY_KINDS: [&str; 3] = ["image", "games", "golden"];
+const PRIORITY_KINDS: [&str; 5] = ["image", "games", "golden", "writeback", "iso"];
 
 fn priority(st: &SharedState) -> std::collections::BTreeMap<String, Vec<String>> {
     serde_json::from_str(&st.db.get_config("disk_priority", "{}")).unwrap_or_default()
@@ -767,9 +767,104 @@ fn goldens_on(st: &SharedState, disk: &Path) -> Vec<String> {
         .collect()
 }
 
+/// A machine's layers folder `at` (under the writeback folder `base`), made on the first disk of the writeback list that
+/// has room, when the list is set and the folder is not there yet. No list, or the folder exists: nothing to do.
+pub(crate) fn place_layers(st: &SharedState, base: &Path, at: &Path) -> Result<(), String> {
+    if std::fs::symlink_metadata(at).is_ok() {
+        return Ok(());
+    }
+    let Some(disk) = choose(st, "writeback", None)? else {
+        return Ok(());
+    };
+    let rel = at
+        .strip_prefix(base)
+        .map_err(|_| format!("{} is not under {}", at.display(), base.display()))?;
+    link(st, &disk, at, &Path::new("diskless").join(rel))
+}
+
+/// Remove a folder and, inside it, every link to a folder on a disk with what that holds (a golden's machines).
+pub fn remove_tree_deep(p: &Path) -> std::io::Result<()> {
+    for e in std::fs::read_dir(p).into_iter().flatten().flatten() {
+        let q = e.path();
+        match std::fs::symlink_metadata(&q).map(|m| m.file_type()) {
+            Ok(t) if t.is_symlink() => {
+                let _ = remove_tree(&q);
+            }
+            Ok(t) if t.is_dir() => {
+                let _ = remove_tree_deep(&q);
+            }
+            _ => {}
+        }
+    }
+    remove_tree(p)
+}
+
+/// Remove a file that may be a link to a file on a disk: both go.
+pub fn remove_file_link(p: &Path) -> std::io::Result<()> {
+    if let Ok(to) = std::fs::read_link(p) {
+        match std::fs::remove_file(&to) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e),
+            _ => {}
+        }
+    }
+    std::fs::remove_file(p)
+}
+
+/// Where the upload of ISO `name` may be: the library's `.upload`, or one on any disk (the ISO is kept where it was
+/// uploaded to: the disk the "iso" list chose when it began).
+pub(crate) fn iso_upload_dirs(st: &SharedState, lib: &Path, name: &str) -> Vec<PathBuf> {
+    std::iter::once(lib.join(".upload").join(name))
+        .chain(
+            load(st)
+                .into_iter()
+                .filter(mounted_or_folder)
+                .map(|v| v.path.join("isos/.upload").join(name)),
+        )
+        .collect()
+}
+
+/// The machine layers (as "<folder>/<mac>") whose folder is on the disk at `disk`.
+fn layers_on(st: &SharedState, disk: &Path) -> Vec<String> {
+    let Ok(wb) = crate::diskless::dir_of(st, "writeback") else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    for g in std::fs::read_dir(&wb).into_iter().flatten().flatten() {
+        for m in std::fs::read_dir(g.path()).into_iter().flatten().flatten() {
+            if std::fs::symlink_metadata(m.path()).is_ok_and(|x| x.file_type().is_symlink())
+                && is_on(&m.path(), disk)
+            {
+                out.push(format!(
+                    "{}/{}",
+                    g.file_name().to_string_lossy(),
+                    m.file_name().to_string_lossy()
+                ));
+            }
+        }
+    }
+    out
+}
+
+/// The ISOs of the library kept on the disk at `disk`.
+fn isos_on(st: &SharedState, disk: &Path) -> Vec<String> {
+    let Ok(lib) = crate::diskless::dir_of(st, "iso") else {
+        return Vec::new();
+    };
+    std::fs::read_dir(&lib)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|e| {
+            std::fs::symlink_metadata(e.path()).is_ok_and(|x| x.file_type().is_symlink())
+                && is_on(&e.path(), disk)
+        })
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .collect()
+}
+
 #[derive(Deserialize, utoipa::ToSchema)]
 struct PriorityReq {
-    /// "image" | "games" | "golden".
+    /// "image" | "games" | "golden" | "writeback" | "iso".
     kind: String,
     /// Volume ids, first = first choice; empty = broom's own folder.
     ids: Vec<String>,
@@ -782,7 +877,7 @@ async fn set_priority(
     Json(b): Json<PriorityReq>,
 ) -> Result<Json<serde_json::Value>, ApiError> {
     if !PRIORITY_KINDS.contains(&b.kind.as_str()) {
-        return Err(bad("kind: image, games or golden"));
+        return Err(bad("kind: image, games, golden, writeback or iso"));
     }
     let mut ids: Vec<String> = Vec::new();
     for id in b.ids {
@@ -853,6 +948,8 @@ async fn list(
                 "space": if up { space(&v.path) } else { serde_json::Value::Null },
                 "images": on(&v.id, "image", &images), "games": on(&v.id, "games", &games),
                 "goldens": if up { goldens_on(&st, &v.path) } else { Vec::new() },
+                "layers": if up { layers_on(&st, &v.path) } else { Vec::new() },
+                "isos": if up { isos_on(&st, &v.path) } else { Vec::new() },
             })
         })
         .collect();
@@ -972,6 +1069,16 @@ async fn remove(
             goldens_on(&st, &v.path)
                 .into_iter()
                 .map(|g| format!("diskless golden {g}")),
+        )
+        .chain(
+            layers_on(&st, &v.path)
+                .into_iter()
+                .map(|l| format!("machine layers {l}")),
+        )
+        .chain(
+            isos_on(&st, &v.path)
+                .into_iter()
+                .map(|i| format!("ISO {i}")),
         )
         .collect();
     if !busy.is_empty() {

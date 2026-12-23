@@ -794,6 +794,19 @@ fn prepare_games(st: &SharedState, m: &Machine) {
             .into_iter()
             .find(|d| d.name == c.name)
             .and_then(|d| crate::pins::pin_for(&d.pins, m.grp.as_deref()));
+        if let (Ok(wb), Some(mac)) = (
+            dir_of(st, "writeback"),
+            crate::iscsid::golden::mac12(&m.mac),
+        ) {
+            let at = wb.join(format!(".games-{}", c.name)).join(mac);
+            if let Err(e) = crate::volumes::place_layers(st, &wb, &at) {
+                tracing::warn!(
+                    "games disk {}: layers of {} not placed: {e}",
+                    c.name,
+                    who(m)
+                );
+            }
+        }
         let mut r = Err(String::new());
         for i in 0..30 {
             r = crate::iscsi::diskless_games_prepare(&c.name, &m.mac, pin);
@@ -1021,6 +1034,13 @@ pub(crate) fn boot_diskless(
     }
     // Its last sessions were just told to close (a reset PC never logged out): that takes a moment — asked again
     // soon, then less often, for up to CLOSE_S. Only this machine waits here; the others are prepared meanwhile.
+    // Its layers go where the writeback list says (a new machine only: an existing folder stays).
+    if let (Ok(wb), Some(mac)) = (
+        dir_of(st, "writeback"),
+        crate::iscsid::golden::mac12(&m.mac),
+    ) {
+        crate::volumes::place_layers(st, &wb, &wb.join(name).join(mac))?;
+    }
     let mut pause = std::time::Duration::from_millis(10);
     let p = loop {
         match crate::iscsi::diskless_prepare(
@@ -2162,7 +2182,7 @@ async fn delete(
     sync_now(st).await?;
     tokio::task::spawn_blocking(move || {
         for d in dirs {
-            if let Err(e) = crate::volumes::remove_tree(&d)
+            if let Err(e) = crate::volumes::remove_tree_deep(&d)
                 && e.kind() != std::io::ErrorKind::NotFound
             {
                 return Err(format!("{}: {e}", d.display()));
@@ -2660,10 +2680,6 @@ async fn set_volume(
 
 // ---------- ISO library ----------
 
-fn iso_upload_dir(st: &SharedState) -> Result<PathBuf, ApiError> {
-    Ok(dir_of(st, "iso").map_err(bad)?.join(".upload"))
-}
-
 #[derive(Deserialize, utoipa::ToSchema)]
 struct IsoStart {
     name: String,
@@ -2686,8 +2702,17 @@ async fn iso_start(
     if isos(&st).iter().any(|i| i.name == b.name) {
         return Err(bad(format!("{} is already in the library", b.name)));
     }
-    let dir = iso_upload_dir(&st)?.join(&b.name);
-    let _ = tokio::fs::remove_dir_all(&dir).await;
+    let lib = dir_of(&st, "iso").map_err(bad)?;
+    for old in crate::volumes::iso_upload_dirs(&st, &lib, &b.name) {
+        let _ = tokio::fs::remove_dir_all(&old).await;
+    }
+    // Uploaded to the first disk of the ISO list with room (else the library's own folder), and kept there.
+    let dir = match crate::volumes::choose(&st, "iso", None).map_err(bad)? {
+        Some(disk) => crate::volumes::folder_on(&st, &disk, "isos/.upload")
+            .map_err(bad)?
+            .join(&b.name),
+        None => lib.join(".upload").join(&b.name),
+    };
     tokio::fs::create_dir_all(&dir).await.map_err(ise)?;
     Ok(ok())
 }
@@ -2709,7 +2734,9 @@ async fn iso_chunk(
     if !valid_iso(&q.name) {
         return Err(bad("bad ISO name"));
     }
-    let dir = iso_upload_dir(&st)?.join(&q.name);
+    let lib = dir_of(&st, "iso").map_err(bad)?;
+    let dirs = crate::volumes::iso_upload_dirs(&st, &lib, &q.name);
+    let dir = dirs.iter().find(|d| d.exists()).unwrap_or(&dirs[0]).clone();
     crate::images::write_chunk(dir, &q.name, q.offset, q.total, 64 << 30, body).await?;
     Ok(ok())
 }
@@ -2724,13 +2751,31 @@ async fn iso_done(
         return Err(bad("bad ISO name"));
     }
     let os = os_ok(&b.os)?;
-    let up = iso_upload_dir(&st)?.join(&b.name);
+    let lib = dir_of(&st, "iso").map_err(bad)?;
+    let dirs = crate::volumes::iso_upload_dirs(&st, &lib, &b.name);
+    let up = dirs
+        .iter()
+        .find(|d| d.join(&b.name).exists())
+        .unwrap_or(&dirs[0])
+        .clone();
     let src = up.join(&b.name);
     let size = std::fs::metadata(&src)
         .map_err(|_| bad("no upload of it in progress"))?
         .len();
-    let dst = dir_of(&st, "iso").map_err(bad)?.join(&b.name);
-    std::fs::rename(&src, &dst).map_err(ise)?;
+    let dst = lib.join(&b.name);
+    if up == dirs[0] {
+        std::fs::rename(&src, &dst).map_err(ise)?;
+    } else {
+        // Uploaded to a disk: it stays there (a rename on that disk), the library holds a link to it.
+        let kept = up
+            .parent()
+            .and_then(std::path::Path::parent)
+            .ok_or_else(|| ise("upload folder"))?
+            .join(&b.name);
+        std::fs::rename(&src, &kept).map_err(ise)?;
+        let _ = std::fs::remove_file(&dst);
+        std::os::unix::fs::symlink(&kept, &dst).map_err(ise)?;
+    }
     let _ = std::fs::remove_dir_all(&up);
     let _ = std::fs::remove_dir(up.parent().unwrap_or(&up)); // .upload itself, once no other upload runs
     let added = std::time::SystemTime::now()
@@ -2800,7 +2845,7 @@ async fn iso_delete(
     })?;
     if valid_iso(&b.name) {
         let lib = dir_of(&st, "iso").map_err(ise)?;
-        let _ = std::fs::remove_file(lib.join(&b.name));
+        let _ = crate::volumes::remove_file_link(&lib.join(&b.name));
         let _ = std::fs::remove_dir_all(lib.join(".boot").join(&b.name)); // casper_files
     }
     tracing::info!("ISO library: {} deleted", b.name);

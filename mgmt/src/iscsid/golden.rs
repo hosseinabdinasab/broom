@@ -473,7 +473,8 @@ pub fn forget(name: &str, mac: &str, games: bool) -> Result<(), String> {
         all.remove(&key);
     }
     let dir = machine_dir(&c, &mac);
-    match std::fs::remove_dir_all(&dir) {
+    // The folder may be a link to one on another disk (the writeback priority list): that goes too.
+    match crate::volumes::remove_tree(&dir) {
         Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
             Err(format!("{}: {e}", dir.display()))
         }
