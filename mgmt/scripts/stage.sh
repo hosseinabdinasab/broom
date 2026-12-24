@@ -144,34 +144,37 @@ fi
 for m in ntfs3 vfat nls_cp437 nls_iso8859_1 nls_utf8 efivarfs; do modprobe $m 2>/dev/null; done
 udevadm settle 2>/dev/null
 log "stage of $NAME started (devices ready)"
+# Boot debug screen on (Settings; broom.debug=1).
 # What this Linux stage itself sees: a PCI network card, and whether a kernel driver is bound to it.
 # A card with no driver often has no interface name yet, so the PCI device is checked as well as /sys/class/net.
 # Windows' own driver is later, after this stage hands the disk to Windows.
-nic_seen=0
-for d in /sys/bus/pci/devices/*; do
-  [ -f "$d/class" ] || continue
-  case "$(cat "$d/class")" in 0x0200*|0x0280*) ;; *) continue;; esac
-  nic_seen=1
-  id="PCI VEN_$(cut -c3- "$d/vendor") DEV_$(cut -c3- "$d/device")"
-  if [ -e "$d/driver" ]; then
-    log "NIC $id: driver found ($(basename "$(readlink -f "$d/driver")"))"
-  else
-    log "NIC $id: driver not found"
-  fi
-done
-for n in /sys/class/net/*; do
-  [ -e "$n" ] || continue
-  nic=${n##*/}
-  [ "$nic" = lo ] && continue
-  case "$(readlink -f "$n/device" 2>/dev/null)" in */pci*) continue;; esac
-  nic_seen=1
-  if [ -e "$n/device/driver" ]; then
-    log "NIC $nic: driver found ($(basename "$(readlink -f "$n/device/driver")"))"
-  else
-    log "NIC $nic: driver not found"
-  fi
-done
-[ "$nic_seen" = 1 ] || log "NIC: driver not found"
+case " $(cat /proc/cmdline) " in *" broom.debug=1 "*)
+  nic_seen=0
+  for d in /sys/bus/pci/devices/*; do
+    [ -f "$d/class" ] || continue
+    case "$(cat "$d/class")" in 0x0200*|0x0280*) ;; *) continue;; esac
+    nic_seen=1
+    id="PCI VEN_$(cut -c3- "$d/vendor") DEV_$(cut -c3- "$d/device")"
+    if [ -e "$d/driver" ]; then
+      log "NIC $id: driver found ($(basename "$(readlink -f "$d/driver")"))"
+    else
+      log "NIC $id: driver not found"
+    fi
+  done
+  for n in /sys/class/net/*; do
+    [ -e "$n" ] || continue
+    nic=${n##*/}
+    [ "$nic" = lo ] && continue
+    case "$(readlink -f "$n/device" 2>/dev/null)" in */pci*) continue;; esac
+    nic_seen=1
+    if [ -e "$n/device/driver" ]; then
+      log "NIC $nic: driver found ($(basename "$(readlink -f "$n/device/driver")"))"
+    else
+      log "NIC $nic: driver not found"
+    fi
+  done
+  [ "$nic_seen" = 1 ] || log "NIC: driver not found"
+;; esac
 
 # Local disk: internal only — not removable, not on USB (an external USB HDD/SSD often reports removable=0), size > 0.
 part(){ case "$1" in *[0-9]) echo "/dev/${1}p$2";; *) echo "/dev/$1$2";; esac; }

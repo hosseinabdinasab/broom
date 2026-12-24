@@ -316,7 +316,36 @@ pub(crate) fn pc_menu_off() -> bool {
     MENU_OFF.load(std::sync::atomic::Ordering::Relaxed)
 }
 
-/// What the PC shows once, from autoexec.ipxe, before the boot menu.
+// ---------- "Boot debug screen" (Settings page) ----------
+
+/// "1": the PCs say on their screen what each boot step found, and report the network card to the Logs page. Off (the
+/// default): the boot scripts carry none of it, and no boot waits for it.
+const BOOT_DEBUG_KEY: &str = "boot_debug";
+/// The setting as tftp.rs reads it (no database there): set at start (`boot_debug_init`) and with every change.
+static BOOT_DEBUG: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+pub(crate) fn boot_debug(st: &SharedState) -> bool {
+    st.db.get_config(BOOT_DEBUG_KEY, "0") == "1"
+}
+
+pub(crate) fn boot_debug_init(st: &SharedState) {
+    BOOT_DEBUG.store(boot_debug(st), std::sync::atomic::Ordering::Relaxed);
+}
+
+/// For autoexec.ipxe (tftp.rs).
+pub(crate) fn boot_debug_on() -> bool {
+    BOOT_DEBUG.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+pub(crate) fn set_boot_debug(st: &SharedState, on: bool) -> Result<(), String> {
+    st.db
+        .set_config(BOOT_DEBUG_KEY, if on { "1" } else { "0" })
+        .map_err(|e| e.to_string())?;
+    BOOT_DEBUG.store(on, std::sync::atomic::Ordering::Relaxed);
+    Ok(())
+}
+
+/// With the boot debug screen on: what the PC shows once, from autoexec.ipxe, before the boot menu.
 /// `chip` is the driver iPXE itself opened (snp or undi on the builds Broom ships), not the Windows driver.
 /// A missing card, or a PCI id the firmware does not expose, must not stop the boot. ASCII: the iPXE font has no other letters.
 /// No `pciscan`: the legacy BIOS build leaves that command out.
@@ -351,12 +380,16 @@ fn bootlog_text(s: Option<&String>, max: usize) -> String {
 }
 
 /// GET /api/bootlog — the PC's iPXE reports what its boot screen showed. Public: iPXE has no session.
-/// The line is the one the Logs page lists. A bad MAC is ignored.
+/// The line is the one the Logs page lists. A bad MAC is ignored, and so is everything with the boot debug screen off.
 #[utoipa::path(get, path = "/api/bootlog", tag = "Boot", params(("mac" = Option<String>, Query), ("ip" = Option<String>, Query), ("chip" = Option<String>, Query), ("bus" = Option<String>, Query), ("ven" = Option<String>, Query), ("dev" = Option<String>, Query)), responses((status = 200, body = String, content_type = "text/plain")))]
 pub async fn bootlog(
+    State(st): State<SharedState>,
     axum::extract::ConnectInfo(peer): axum::extract::ConnectInfo<std::net::SocketAddr>,
     Query(q): Q,
 ) -> &'static str {
+    if !boot_debug(&st) {
+        return "ignored\n";
+    }
     let Some(mac) = q.get("mac").and_then(|m| crate::devices::norm_mac(m)) else {
         return "ignored\n";
     };
@@ -393,7 +426,8 @@ pub async fn bootlog(
     "ok\n"
 }
 
-/// Say on the PC whether each boot file downloaded. Image scripts already stored by a publish are left as they are
+/// Boot debug screen on: say on the PC whether each boot file downloaded, and tell the Windows stage
+/// (`broom.debug=1`) to say what it sees of the network card. Image scripts already stored by a publish are left as they are
 /// in the database; this only changes the script handed to the PC. A line that already handles its own failure is kept.
 pub(crate) fn with_download_status(bs: &str) -> String {
     let mut out = String::new();
@@ -403,7 +437,7 @@ pub(crate) fn with_download_status(bs: &str) -> String {
         if bare && line.starts_with("kernel ") {
             out.push_str("echo Downloading boot kernel...\n");
             out.push_str(line);
-            out.push_str(" || goto dlfail\n");
+            out.push_str(" broom.debug=1 || goto dlfail\n");
             out.push_str("echo Boot kernel downloaded\n");
             added = true;
         } else if bare && line.starts_with("initrd ") {
@@ -786,7 +820,11 @@ pub async fn start(
             } else {
                 bs.replace("|| shell", "|| exit 1")
             };
-            let bs = with_download_status(&bs);
+            let bs = if boot_debug(&st) {
+                format!("echo Starting {name}...\n{}", with_download_status(&bs))
+            } else {
+                bs + "\n"
+            };
             info!(
                 "client {who} started - mac {mac} - ip {ip} - hostname {h} - image {name} ({})",
                 i.os
@@ -807,7 +845,7 @@ pub async fn start(
                         .map(|m| m.len())
                 });
             format!(
-                "#!ipxe\nset broom-srv {}\nset broom-base {}\nset broom-strict {}\nset broom-lxgb {}\nset broom-wbgb {WB_GB}\nset broom-ssd {}\nset broom-hide {}\n{FREE_IMAGES}{}echo Starting {name}...\n{bs}",
+                "#!ipxe\nset broom-srv {}\nset broom-base {}\nset broom-strict {}\nset broom-lxgb {}\nset broom-wbgb {WB_GB}\nset broom-ssd {}\nset broom-hide {}\n{FREE_IMAGES}{}{bs}",
                 // The server's address at boot time — boot scripts use ${broom-srv}, so changing the Server IP needs
                 // no republish.
                 st.db.get_config("dhcp_server_ip", ""),
